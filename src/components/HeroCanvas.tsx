@@ -1,8 +1,9 @@
 import { Suspense, useRef, forwardRef, useMemo, useEffect, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, Html, Line } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { useRuneState, BrandSelection } from '../hooks/useRuneState';
+import { useRuneState } from '../hooks/useRuneState';
+import ExploreModal from './ExploreModal';
 
 function RuneGeometry({ scrollProgress }: { scrollProgress: number }) {
   const { state, setState, selectedBrand } = useRuneState();
@@ -10,11 +11,11 @@ function RuneGeometry({ scrollProgress }: { scrollProgress: number }) {
   const [hoveredCore, setHoveredCore] = useState(false);
 
   useEffect(() => {
-    if (scrollProgress >= 1 && state === 'landing') {
+    if (scrollProgress > 0.99 && state === 'landing') {
       setState('fullscale');
       // Transition to interact after a short delay
       setTimeout(() => setState('interact'), 500);
-    } else if (scrollProgress < 1 && state !== 'landing') {
+    } else if (scrollProgress <= 0.99 && state !== 'landing') {
       setState('landing');
     }
   }, [scrollProgress, state, setState]);
@@ -118,86 +119,7 @@ function RuneGeometry({ scrollProgress }: { scrollProgress: number }) {
   );
 }
 
-function SelectionUI() {
-  const { state, setState, setSelectedBrand } = useRuneState();
-  const [hovered, setHovered] = useState<BrandSelection>(null);
 
-  if (state === 'landing' || state === 'fullscale' || state === 'interact') return null;
-
-  return (
-    <group>
-      {/* Arcs */}
-      <Line
-        points={[[0, 0, 0], [-3, 0, 0]]}
-        color="#00ffff"
-        lineWidth={1}
-        transparent
-        opacity={0.3}
-      />
-      <Line
-        points={[[0, 0, 0], [3, 0, 0]]}
-        color="#00ff00"
-        lineWidth={1}
-        transparent
-        opacity={0.3}
-      />
-
-      {/* Sindrok Glyph */}
-      <group position={[-3, 0, 0]}>
-        <mesh
-          onClick={() => {
-            if (state !== 'transitioning') {
-              setSelectedBrand('sindrok');
-              setState('transitioning');
-            }
-          }}
-          onPointerOver={() => setHovered('sindrok')}
-          onPointerOut={() => setHovered(null)}
-          onPointerEnter={() => document.body.style.cursor = 'pointer'}
-          onPointerLeave={() => document.body.style.cursor = 'auto'}
-        >
-          <sphereGeometry args={[0.4, 16, 16]} />
-          <meshStandardMaterial 
-            color="#00ffff" 
-            emissive="#00ffff"
-            emissiveIntensity={hovered === 'sindrok' ? 2 : 0.5} 
-            wireframe 
-          />
-        </mesh>
-        <Html position={[0, -0.8, 0]} center className="text-white font-bold text-sm uppercase tracking-widest pointer-events-none select-none">
-          Sindrok
-        </Html>
-      </group>
-
-      {/* Skald Glyph */}
-      <group position={[3, 0, 0]}>
-        <mesh
-          onClick={() => {
-            if (state !== 'transitioning') {
-              setSelectedBrand('skald');
-              setState('transitioning');
-            }
-          }}
-          onPointerOver={() => setHovered('skald')}
-          onPointerOut={() => setHovered(null)}
-          onPointerEnter={() => document.body.style.cursor = 'pointer'}
-          onPointerLeave={() => document.body.style.cursor = 'auto'}
-        >
-          <sphereGeometry args={[0.4, 16, 16]} />
-          <meshStandardMaterial 
-            color="#00ff00" 
-            emissive="#00ff00"
-            emissiveIntensity={hovered === 'skald' ? 2 : 0.5} 
-            wireframe 
-          />
-        </mesh>
-        <Html position={[0, -0.8, 0]} center className="text-white font-bold text-sm uppercase tracking-widest pointer-events-none select-none">
-          Skald
-        </Html>
-      </group>
-    </group>
-  );
-}
 
 function SceneControls() {
   const { state } = useRuneState();
@@ -238,11 +160,8 @@ const PortalOverlay = () => {
     if (state === 'transitioning') {
       const timer = setTimeout(() => setOpacity(1), 200);
       const navTimer = setTimeout(() => {
-        // In a real app, this would use a router
-        console.log(`Navigating to /${selectedBrand}`);
-        window.alert(`Transition to ${selectedBrand} complete!`);
-        // Reset state for demo purposes:
-        // window.location.reload();
+        // Navigate to the selected brand page
+        window.location.href = `/${selectedBrand}`;
       }, 1000);
       return () => { clearTimeout(timer); clearTimeout(navTimer); };
     } else {
@@ -268,6 +187,7 @@ const HeroCanvas = forwardRef<HTMLDivElement, { scrollProgress: number }>((props
   return (
     <div className="fixed inset-0 z-0">
       <PortalOverlay />
+      <ExploreModal />
       
       {/* We apply the mask here. At full scale, the mask covers the screen */}
       <div ref={ref} className="w-full h-full rune-canvas-mask relative z-0">
@@ -288,7 +208,6 @@ const HeroCanvas = forwardRef<HTMLDivElement, { scrollProgress: number }>((props
 
           <Suspense fallback={<Spinner />}>
             <RuneGeometry scrollProgress={props.scrollProgress} />
-            <SelectionUI />
           </Suspense>
           
           <SceneControls />
