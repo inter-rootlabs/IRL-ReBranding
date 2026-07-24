@@ -1,25 +1,24 @@
 import { Suspense, useRef, forwardRef, useEffect, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { useRuneState } from '../hooks/useRuneState';
-import ExploreModal from './ExploreModal';
 import AtomNucleus from './AtomNucleus';
 import AtomOrbitBody from './AtomOrbitBody';
 
 // ── Brand color constants (single source of truth) ──
 const BRAND_COLORS = {
-  studio:  '#7ED321',
-  skald:   '#FF6B1A',
-  sindrok: '#0080FF',
+  kenaz:   '#39FF14', // Neon lime green
+  skald:   '#FF4500', // Glowing ember like fire
+  sindrok: '#00E5FF', // Glowing electric blue
 } as const;
 
 // ── Orbit configuration for each electron ──
 const ORBIT_CONFIG = [
   {
-    color: BRAND_COLORS.studio,
-    label: 'STUDIO',
+    color: BRAND_COLORS.kenaz,
+    label: 'KENAZ',
     ringText: 'Production House',
     orbitRadius: 2.0,
     orbitSpeed: 0.6,
@@ -51,8 +50,14 @@ const ORBIT_CONFIG = [
 
 
 function AtomSystem({ scrollProgress }: { scrollProgress: number }) {
-  const { state, setState } = useRuneState();
+  const { state, setState, isScenePaused } = useRuneState();
   const groupRef = useRef<THREE.Group>(null);
+  const { viewport } = useThree();
+  
+  // Mobile-first responsive base scale
+  // Standard desktop viewport.width is > 8. Mobile is ~2.5. 
+  // We divide by 5.5 to comfortably fit the 4.8 diameter orbits on small screens.
+  const baseScale = Math.min(1, viewport.width / 5.5);
 
   // State transitions driven by scroll progress
   // At scrollProgress ~0.50, the scale formula (0.1 + scroll * 2.2) reaches its max (1.2)
@@ -70,7 +75,8 @@ function AtomSystem({ scrollProgress }: { scrollProgress: number }) {
     if (groupRef.current) {
       // Scale: starts small (0.1) and scales up faster, capping at 1.2
       // Multiplying scrollProgress by 2.2 means it hits max scale halfway down the scroll
-      const targetScale = state === 'landing' ? Math.min(0.1 + (scrollProgress * 2.2), 1.2) : 1.2;
+      const scaleProgress = state === 'landing' ? Math.min(0.1 + (scrollProgress * 2.2), 1.2) : 1.2;
+      const targetScale = scaleProgress * baseScale;
       groupRef.current.scale.lerp(
         new THREE.Vector3(targetScale, targetScale, targetScale),
         0.15 // increased from 0.1 for snappier response
@@ -96,7 +102,11 @@ function AtomSystem({ scrollProgress }: { scrollProgress: number }) {
 
       {/* Orbiting electron spheres */}
       {ORBIT_CONFIG.map((cfg) => (
-        <AtomOrbitBody key={cfg.label} {...cfg} />
+        <AtomOrbitBody 
+          key={cfg.label} 
+          {...cfg} 
+          isPaused={isScenePaused}
+        />
       ))}
     </group>
   );
@@ -104,7 +114,7 @@ function AtomSystem({ scrollProgress }: { scrollProgress: number }) {
 
 
 function SceneControls() {
-  const { state } = useRuneState();
+  const { state, isScenePaused } = useRuneState();
   return (
     <OrbitControls
       enableZoom={false}
@@ -113,7 +123,7 @@ function SceneControls() {
       maxPolarAngle={Math.PI / 2}
       enableDamping={true}
       dampingFactor={0.08}
-      autoRotate={state === 'landing' || state === 'interact'}
+      autoRotate={(state === 'landing' || state === 'interact') && !isScenePaused}
       autoRotateSpeed={2}
     />
   );
@@ -134,49 +144,11 @@ function Spinner() {
   );
 }
 
-const PortalOverlay = () => {
-  const { state, selectedBrand } = useRuneState();
-  const [opacity, setOpacity] = useState(0);
-
-  useEffect(() => {
-    if (state === 'transitioning') {
-      const timer = setTimeout(() => setOpacity(1), 200);
-      const navTimer = setTimeout(() => {
-        // Navigate to the selected brand page
-        window.location.href = `/${selectedBrand}`;
-      }, 1000);
-      return () => { clearTimeout(timer); clearTimeout(navTimer); };
-    } else {
-      setOpacity(0);
-    }
-  }, [state, selectedBrand]);
-
-  // Updated brand colors
-  const getPortalColor = () => {
-    if (selectedBrand === 'sindrok') return BRAND_COLORS.sindrok;
-    if (selectedBrand === 'skald') return BRAND_COLORS.skald;
-    return 'transparent';
-  };
-
-  return (
-    <div 
-      className="absolute inset-0 z-50 pointer-events-none transition-opacity duration-1000 ease-in-out"
-      style={{
-        opacity,
-        backgroundColor: getPortalColor(),
-        mixBlendMode: 'screen'
-      }}
-    />
-  );
-};
-
 const HeroCanvas = forwardRef<HTMLDivElement, { scrollProgress: number }>((props, ref) => {
   const { state } = useRuneState();
   
   return (
     <div className="fixed inset-0 z-0">
-      <PortalOverlay />
-      <ExploreModal />
       
       {/* We apply the mask here. At full scale, the mask covers the screen */}
       <div ref={ref} className="w-full h-full rune-canvas-mask relative z-0">

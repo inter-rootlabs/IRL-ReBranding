@@ -19,6 +19,8 @@ export interface AtomOrbitBodyProps {
   ringDriftSpeed?: number;
   /** Future slot: pass a React node to replace the default stone sphere with a GLB model */
   modelOverride?: React.ReactNode;
+  /** Pause the rotation when hovered */
+  isPaused?: boolean;
 }
 
 export default function AtomOrbitBody({
@@ -29,6 +31,7 @@ export default function AtomOrbitBody({
   orbitTiltAxis,
   ringDriftSpeed = 0,
   modelOverride,
+  isPaused = false,
 }: AtomOrbitBodyProps) {
   const orbitGroupRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
@@ -54,12 +57,14 @@ export default function AtomOrbitBody({
 
   // Animate orbit rotation each frame
   useFrame((_state, delta) => {
-    if (orbitGroupRef.current) {
-      orbitGroupRef.current.rotation.y += orbitSpeed * delta;
-    }
-    // Subtle ring drift
-    if (ringRef.current && ringDriftSpeed) {
-      ringRef.current.rotation.z += ringDriftSpeed * delta;
+    if (!isPaused) {
+      if (orbitGroupRef.current) {
+        orbitGroupRef.current.rotation.y += orbitSpeed * delta;
+      }
+      // Subtle ring drift
+      if (ringRef.current && ringDriftSpeed) {
+        ringRef.current.rotation.z += ringDriftSpeed * delta;
+      }
     }
   });
 
@@ -85,7 +90,20 @@ export default function AtomOrbitBody({
           {modelOverride ? (
             <>{modelOverride}</>
           ) : (
-            <mesh material={stoneMat}>
+            <mesh 
+              material={stoneMat}
+              onClick={(e) => {
+                e.stopPropagation();
+                window.location.href = `/${label.toLowerCase()}.html`;
+              }}
+              onPointerOver={(e) => {
+                e.stopPropagation();
+                document.body.style.cursor = 'pointer';
+              }}
+              onPointerOut={() => {
+                document.body.style.cursor = 'auto';
+              }}
+            >
               <sphereGeometry args={[0.25, 32, 32]} />
             </mesh>
           )}
@@ -101,8 +119,8 @@ export default function AtomOrbitBody({
               fontWeight="bold"
             >
               <meshStandardMaterial
-                color="#ffffff"
-                emissive="#ffffff"
+                color={color}
+                emissive={color}
                 emissiveIntensity={2.5}
                 toneMapped={false}
               />

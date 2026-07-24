@@ -93,10 +93,8 @@ export default function App() {
           );
         }
 
-        // ── 2. Hero text fade + parallax: scale to new height ──
-        const textFade = Math.max(1 - currentScrollY / (1.5 * vh), 0);
+        // ── 2. Hero text parallax: scale to new height ──
         if (heroTextRef.current) {
-          heroTextRef.current.style.opacity = String(textFade);
           heroTextRef.current.style.transform = `translateY(${
             -currentScrollY * 0.25
           }px)`;
@@ -142,7 +140,7 @@ export default function App() {
       <Header ref={headerRef} />
 
       {/* Fixed hero text + scroll indicator */}
-      <HeroOverlay ref={heroTextRef} scrollDownRef={scrollDownRef} />
+      <HeroOverlay ref={heroTextRef} scrollDownRef={scrollDownRef} isLoaded={isLoaded} />
 
       {/* ── Scroll spacers (drive the animations) ── */}
       <section className="h-screen pointer-events-none scroll-snap-entry" aria-hidden="true" />

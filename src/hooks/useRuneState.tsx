@@ -1,23 +1,22 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
 
-export type RuneState = 'landing' | 'fullscale' | 'interact' | 'activated' | 'selecting' | 'transitioning';
-export type BrandSelection = 'sindrok' | 'skald' | null;
+export type RuneState = 'landing' | 'fullscale' | 'interact';
 
 interface RuneContextType {
   state: RuneState;
   setState: (state: RuneState) => void;
-  selectedBrand: BrandSelection;
-  setSelectedBrand: (brand: BrandSelection) => void;
+  isScenePaused: boolean;
+  setIsScenePaused: (paused: boolean) => void;
 }
 
 const RuneContext = createContext<RuneContextType | undefined>(undefined);
 
 export function RuneStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<RuneState>('landing');
-  const [selectedBrand, setSelectedBrand] = useState<BrandSelection>(null);
+  const [isScenePaused, setIsScenePaused] = useState(false);
 
   return (
-    <RuneContext.Provider value={{ state, setState, selectedBrand, setSelectedBrand }}>
+    <RuneContext.Provider value={{ state, setState, isScenePaused, setIsScenePaused }}>
       {children}
     </RuneContext.Provider>
   );

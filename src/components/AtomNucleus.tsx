@@ -10,7 +10,7 @@ interface AtomNucleusProps {
 }
 
 export default function AtomNucleus({ modelOverride }: AtomNucleusProps) {
-  const { state, setState } = useRuneState();
+  const { state, setState, isScenePaused, setIsScenePaused } = useRuneState();
   const meshRef = useRef<THREE.Mesh>(null);
   const [hoveredCore, setHoveredCore] = useState(false);
 
@@ -59,7 +59,7 @@ export default function AtomNucleus({ modelOverride }: AtomNucleusProps) {
       onClick={(e) => {
         if (state === 'interact') {
           e.stopPropagation();
-          setState('activated');
+          setIsScenePaused(!isScenePaused);
         }
       }}
       onPointerOver={() => setHoveredCore(true)}
