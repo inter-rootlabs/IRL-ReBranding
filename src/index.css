@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Inter', sans-serif;
+}
+
+/* ── Base ── */
+html, body, #root {
+  margin: 0;
+  padding: 0;
+  background-color: #000000;
+  color: #000000;
+  font-family: var(--font-sans);
+  overscroll-behavior: none;
+}
+
+::selection {
+  background: #fff;
+  color: #000;
+}
+
+/* ── Rune Mask ── */
+.rune-canvas-mask {
+  mask-image: url('/masks/rune-mask.svg');
+  -webkit-mask-image: url('/masks/rune-mask.svg');
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+  mask-position: center;
+  -webkit-mask-position: center;
+  mask-size: var(--mask-size, 100vh);
+  -webkit-mask-size: var(--mask-size, 100vh);
+}
+
+/* ── Loading ── */
+@keyframes loadingPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.5); opacity: 0.5; }
+}
+.loading-dot {
+  animation: loadingPulse 1.2s ease-in-out infinite;
+}
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; visibility: hidden; pointer-events: none; }
+}
+.loading-exit {
+  animation: fadeOut 0.8s ease-out forwards;
+}
+
+/* ── Typography ── */
+.text-hero-body {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+.text-nav-label {
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* ── Scrollbar hide ── */
+::-webkit-scrollbar { width: 0; background: transparent; }
+html { scrollbar-width: none; }
