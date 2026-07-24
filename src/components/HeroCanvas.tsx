@@ -1,124 +1,106 @@
-import { Suspense, useRef, forwardRef, useMemo, useEffect, useState } from 'react';
+import { Suspense, useRef, forwardRef, useEffect, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
+import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { useRuneState } from '../hooks/useRuneState';
 import ExploreModal from './ExploreModal';
+import AtomNucleus from './AtomNucleus';
+import AtomOrbitBody from './AtomOrbitBody';
 
-function RuneGeometry({ scrollProgress }: { scrollProgress: number }) {
-  const { state, setState, selectedBrand } = useRuneState();
+// ── Brand color constants (single source of truth) ──
+const BRAND_COLORS = {
+  studio:  '#7ED321',
+  skald:   '#FF6B1A',
+  sindrok: '#0080FF',
+} as const;
+
+// ── Orbit configuration for each electron ──
+const ORBIT_CONFIG = [
+  {
+    color: BRAND_COLORS.studio,
+    label: 'STUDIO',
+    ringText: 'Production House',
+    orbitRadius: 2.0,
+    orbitSpeed: 0.6,
+    ringDriftSpeed: 0.08,
+    // [0.15, 0, 0] tilts slightly forward so it has thickness, but remains horizontal (_)
+    orbitTiltAxis: [0.15, 0, 0] as [number, number, number],
+  },
+  {
+    color: BRAND_COLORS.skald,
+    label: 'SKALD',
+    ringText: 'Marketing Agency',
+    orbitRadius: 2.2,
+    orbitSpeed: 0.45,
+    ringDriftSpeed: 0.05,
+    // [0.15, 0, Math.PI / 6] tilts slightly forward and rotates 30deg CCW (/)
+    orbitTiltAxis: [0.15, 0, Math.PI / 6] as [number, number, number],
+  },
+  {
+    color: BRAND_COLORS.sindrok,
+    label: 'SINDROK',
+    ringText: 'Software Developers',
+    orbitRadius: 2.4,
+    orbitSpeed: 0.35,
+    ringDriftSpeed: 0.12,
+    // [0.15, 0, -Math.PI / 6] tilts slightly forward and rotates 30deg CW (\)
+    orbitTiltAxis: [0.15, 0, -Math.PI / 6] as [number, number, number],
+  },
+];
+
+
+function AtomSystem({ scrollProgress }: { scrollProgress: number }) {
+  const { state, setState } = useRuneState();
   const groupRef = useRef<THREE.Group>(null);
-  const [hoveredCore, setHoveredCore] = useState(false);
 
+  // State transitions driven by scroll progress
+  // At scrollProgress ~0.50, the scale formula (0.1 + scroll * 2.2) reaches its max (1.2)
   useEffect(() => {
-    if (scrollProgress > 0.99 && state === 'landing') {
+    if (scrollProgress > 0.5 && state === 'landing') {
       setState('fullscale');
-      // Transition to interact after a short delay
       setTimeout(() => setState('interact'), 500);
-    } else if (scrollProgress <= 0.99 && state !== 'landing') {
+    } else if (scrollProgress <= 0.5 && state !== 'landing') {
       setState('landing');
     }
   }, [scrollProgress, state, setState]);
 
-  const goldMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#d4a030'),
-        metalness: 0.95,
-        roughness: 0.08,
-        emissive: new THREE.Color('#6b4f1a'),
-        emissiveIntensity: 0.5,
-      }),
-    []
-  );
-
-  const ringMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#c0c0c0'),
-        metalness: 0.9,
-        roughness: 0.1,
-        emissive: new THREE.Color('#555'),
-        emissiveIntensity: 0.15,
-      }),
-    []
-  );
-
-  const glowMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#ffffff'),
-        emissive: new THREE.Color('#ffffff'),
-        emissiveIntensity: 3,
-        toneMapped: false,
-      }),
-    []
-  );
-
+  // Scale and rotation animation
   useFrame(() => {
     if (groupRef.current) {
-      // Scale model
-      const targetScale = state === 'landing' ? 0.4 + (scrollProgress * 1.1) : 1.5;
-      groupRef.current.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.1);
+      // Scale: starts small (0.1) and scales up faster, capping at 1.2
+      // Multiplying scrollProgress by 2.2 means it hits max scale halfway down the scroll
+      const targetScale = state === 'landing' ? Math.min(0.1 + (scrollProgress * 2.2), 1.2) : 1.2;
+      groupRef.current.scale.lerp(
+        new THREE.Vector3(targetScale, targetScale, targetScale),
+        0.15 // increased from 0.1 for snappier response
+      );
+      
+      // X-axis rotation (rotate completely)
+      // Text disappears at scrollProgress = 0.375 (1.5vh / 4vh). 
+      // We map progress so that rotation reaches exactly 360 degrees (2*PI) at that exact moment.
+      const rotationProgress = Math.min(scrollProgress / 0.375, 1);
+      const targetRotationX = rotationProgress * (Math.PI * 2);
+      groupRef.current.rotation.x = THREE.MathUtils.lerp(
+        groupRef.current.rotation.x,
+        targetRotationX,
+        0.1
+      );
     }
-    
-    // Lerp towards target colors and intensities
-    let targetGlowColor = new THREE.Color('#ffffff');
-    let targetEmissiveIntensity = 3;
-
-    if (state === 'transitioning') {
-      targetGlowColor = new THREE.Color(selectedBrand === 'sindrok' ? '#00ffff' : '#00ff00');
-      targetEmissiveIntensity = 5;
-      goldMat.emissive.lerp(targetGlowColor, 0.05);
-      goldMat.emissiveIntensity = THREE.MathUtils.lerp(goldMat.emissiveIntensity, 2.5, 0.05);
-    } else if (state === 'activated' || state === 'selecting') {
-      targetEmissiveIntensity = 1.5; // Dim the core when selection is up
-    } else if (hoveredCore && state === 'interact') {
-      targetEmissiveIntensity = 6;
-    }
-
-    glowMat.color.lerp(targetGlowColor, 0.05);
-    glowMat.emissive.lerp(targetGlowColor, 0.05);
-    glowMat.emissiveIntensity = THREE.MathUtils.lerp(glowMat.emissiveIntensity, targetEmissiveIntensity, 0.1);
   });
-
-  // Cursor handling
-  useEffect(() => {
-    document.body.style.cursor = (hoveredCore && state === 'interact') ? 'pointer' : 'auto';
-  }, [hoveredCore, state]);
 
   return (
     <group ref={groupRef}>
-      <mesh material={goldMat}>
-        <torusKnotGeometry args={[0.8, 0.25, 128, 32, 2, 3]} />
-      </mesh>
-      <mesh material={ringMat} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[1.6, 0.04, 16, 64]} />
-      </mesh>
-      <mesh material={ringMat} rotation={[Math.PI / 3, Math.PI / 6, 0]}>
-        <torusGeometry args={[1.8, 0.03, 16, 64]} />
-      </mesh>
-      <mesh material={ringMat} rotation={[Math.PI / 2.5, -Math.PI / 4, Math.PI / 5]}>
-        <torusGeometry args={[2.0, 0.025, 16, 64]} />
-      </mesh>
-      {/* Clickable Glow core */}
-      <mesh 
-        material={glowMat}
-        onClick={(e) => {
-          if (state === 'interact') {
-            e.stopPropagation();
-            setState('activated');
-          }
-        }}
-        onPointerOver={() => setHoveredCore(true)}
-        onPointerOut={() => setHoveredCore(false)}
-      >
-        <sphereGeometry args={[0.3, 32, 32]} />
-      </mesh>
+      {/* Central nucleus sphere */}
+      <AtomNucleus />
+
+      {/* Orbiting electron spheres */}
+      {ORBIT_CONFIG.map((cfg) => (
+        <AtomOrbitBody key={cfg.label} {...cfg} />
+      ))}
     </group>
   );
 }
-
 
 
 function SceneControls() {
@@ -169,12 +151,19 @@ const PortalOverlay = () => {
     }
   }, [state, selectedBrand]);
 
+  // Updated brand colors
+  const getPortalColor = () => {
+    if (selectedBrand === 'sindrok') return BRAND_COLORS.sindrok;
+    if (selectedBrand === 'skald') return BRAND_COLORS.skald;
+    return 'transparent';
+  };
+
   return (
     <div 
       className="absolute inset-0 z-50 pointer-events-none transition-opacity duration-1000 ease-in-out"
       style={{
         opacity,
-        backgroundColor: selectedBrand === 'sindrok' ? '#00ffff' : selectedBrand === 'skald' ? '#00ff00' : 'transparent',
+        backgroundColor: getPortalColor(),
         mixBlendMode: 'screen'
       }}
     />
@@ -207,10 +196,20 @@ const HeroCanvas = forwardRef<HTMLDivElement, { scrollProgress: number }>((props
           <pointLight position={[0, 0, 3]} intensity={1} color="#ffd700" />
 
           <Suspense fallback={<Spinner />}>
-            <RuneGeometry scrollProgress={props.scrollProgress} />
+            <AtomSystem scrollProgress={props.scrollProgress} />
           </Suspense>
           
           <SceneControls />
+
+          {/* Post-processing: Bloom for glowing text labels */}
+          <EffectComposer>
+            <Bloom
+              luminanceThreshold={1.0}
+              luminanceSmoothing={0.9}
+              intensity={1.2}
+              mipmapBlur
+            />
+          </EffectComposer>
         </Canvas>
       </div>
     </div>
@@ -219,3 +218,4 @@ const HeroCanvas = forwardRef<HTMLDivElement, { scrollProgress: number }>((props
 
 HeroCanvas.displayName = 'HeroCanvas';
 export default HeroCanvas;
+export { BRAND_COLORS };

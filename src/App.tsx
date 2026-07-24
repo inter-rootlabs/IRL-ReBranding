@@ -32,8 +32,19 @@ export default function App() {
     let currentScrollY = window.scrollY;
     let lastRenderedScrollY = -1;
 
+    let hasSnapped = false;
     const onScroll = () => {
       targetScrollY = window.scrollY;
+      const maxScroll = 4 * window.innerHeight;
+      
+      // If we scroll past 90% and haven't snapped yet, pull them to the very end
+      if (targetScrollY > maxScroll * 0.9 && targetScrollY < maxScroll * 0.98 && !hasSnapped) {
+        hasSnapped = true;
+        window.scrollTo({ top: maxScroll, behavior: 'smooth' });
+      } else if (targetScrollY <= maxScroll * 0.9) {
+        // Reset the snap flag if they scroll back up
+        hasSnapped = false;
+      }
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -58,9 +69,10 @@ export default function App() {
         
         setScrollProgress(progressRaw); // Pass to Canvas
 
-        // ── 1. Mask Zoom: ease-out cubic ──
-        const zoomEased = 1 - Math.pow(1 - progressRaw, 3); 
-        const maskSize = 100 + zoomEased * 2000;
+        // ── 1. Mask Zoom: steady start, exponential finish ──
+        // This makes the zoom feel normal initially but accelerates massively past the halfway point
+        const zoomEased = progressRaw + Math.pow(progressRaw, 4) * 4; 
+        const maskSize = 100 + zoomEased * 1500;
 
         if (canvasContainerRef.current) {
           canvasContainerRef.current.style.setProperty(

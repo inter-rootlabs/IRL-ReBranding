@@ -50,9 +50,9 @@ export default function ExploreModal() {
                     setSelectedBrand('sindrok');
                     setState('transitioning');
                   }}
-                  lightColor="#00ffff"
+                  lightColor="#0080FF"
                   backgroundColor="#0a0a0a"
-                  className="w-full text-cyan-400 border-white/5 font-light tracking-[0.2em] uppercase"
+                  className="w-full text-blue-400 border-white/5 font-light tracking-[0.2em] uppercase"
                 >
                   Sindrok
                 </StarButton>
@@ -63,9 +63,9 @@ export default function ExploreModal() {
                     setSelectedBrand('skald');
                     setState('transitioning');
                   }}
-                  lightColor="#00ff00"
+                  lightColor="#FF6B1A"
                   backgroundColor="#0a0a0a"
-                  className="w-full text-green-400 border-white/5 font-light tracking-[0.2em] uppercase"
+                  className="w-full text-orange-400 border-white/5 font-light tracking-[0.2em] uppercase"
                 >
                   Skald
                 </StarButton>
