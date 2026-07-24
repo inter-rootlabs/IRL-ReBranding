@@ -11,7 +11,7 @@ const HeroOverlay = forwardRef<HTMLDivElement, HeroOverlayProps>(
         {/* Hero tagline — bottom left */}
         <div
           ref={ref}
-          className="text-hero-body text-black text-sm md:text-lg lg:text-xl max-w-[280px] md:max-w-[460px] lg:max-w-[560px]"
+          className="hero-copy text-hero-body text-black text-sm md:text-lg lg:text-xl max-w-[280px] md:max-w-[460px] lg:max-w-[560px]"
           style={{ willChange: 'opacity, transform' }}
         >
           <p>
@@ -25,7 +25,7 @@ const HeroOverlay = forwardRef<HTMLDivElement, HeroOverlayProps>(
         {/* Scroll indicator — bottom right */}
         <div
           ref={scrollDownRef}
-          className="ml-auto text-right text-nav-label text-black/50 self-end"
+          className="scroll-cue ml-auto text-right text-nav-label text-black/50 self-end"
           style={{ willChange: 'opacity' }}
         >
           Scroll Down

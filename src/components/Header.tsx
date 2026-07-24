@@ -11,7 +11,7 @@ const Header = forwardRef<HTMLElement>((_props, ref) => {
         style={{ color: '#000000' }}
       >
         {/* Logo + brand */}
-        <a href="/" className="flex items-center gap-3 no-underline" style={{ color: 'inherit' }}>
+        <a href="/" className="brand-link flex items-center gap-3 no-underline" style={{ color: 'inherit' }}>
           <img
             src="/branding/rune-logo.png"
             alt="Inter-Root Labs"
@@ -30,7 +30,7 @@ const Header = forwardRef<HTMLElement>((_props, ref) => {
               <li key={item}>
                 <button
                   type="button"
-                  className="text-nav-label cursor-pointer bg-transparent border-none"
+                  className="nav-link text-nav-label cursor-pointer bg-transparent border-none"
                   style={{ color: 'inherit' }}
                 >
                   {item}
@@ -56,7 +56,7 @@ const Header = forwardRef<HTMLElement>((_props, ref) => {
       {/* Mobile menu overlay */}
       <div
         id="mobile-menu"
-        className={`fixed inset-0 z-[100] flex flex-col items-end justify-center bg-black px-8 text-white transition-opacity duration-300 ease-out md:hidden ${
+        className={`mobile-menu fixed inset-0 z-[100] flex flex-col items-end justify-center bg-black px-8 text-white transition-opacity duration-300 ease-out md:hidden ${
           isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
         aria-hidden={!isOpen}
@@ -72,7 +72,7 @@ const Header = forwardRef<HTMLElement>((_props, ref) => {
             <li key={item}>
               <button
                 type="button"
-                className="text-display text-4xl cursor-pointer bg-transparent border-none text-white"
+                className="mobile-nav-link text-display text-4xl cursor-pointer bg-transparent border-none text-white"
                 onClick={() => setIsOpen(false)}
               >
                 {item}

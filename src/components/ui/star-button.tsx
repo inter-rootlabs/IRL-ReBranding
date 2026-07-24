@@ -61,13 +61,20 @@ export function StarButton({
   const pathRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (pathRef.current) {
+    const updatePath = () => {
       const div = pathRef.current;
+      if (!div) return;
       div.style.setProperty(
         "--path",
         `path('M 0 0 H ${div.offsetWidth} V ${div.offsetHeight} H 0 V 0')`,
       );
-    }
+    };
+
+    updatePath();
+    const observer = new ResizeObserver(updatePath);
+    if (pathRef.current) observer.observe(pathRef.current);
+
+    return () => observer.disconnect();
   }, []);
 
   return (
