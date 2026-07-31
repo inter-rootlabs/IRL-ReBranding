@@ -1,0 +1,3758 @@
+   $ NAVBAR MENU PROMPT 
+{You are given a task to integrate an existing React component in the codebase
+
+The codebase should support:
+- shadcn project structure  
+- Tailwind CSS
+- Typescript
+
+If it doesn't, provide instructions on how to setup project via shadcn CLI, install Tailwind or Typescript.
+
+Determine the default path for components and styles. 
+If default path for components is not /components/ui, provide instructions on why it's important to create this folder
+Copy-paste this component to /components/ui folder:
+```tsx
+sterling-gate-kinetic-navigation.tsx
+
+import React, { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
+import { CustomEase } from "gsap/CustomEase";
+
+// Register GSAP Plugins safely
+if (typeof window !== "undefined") {
+  gsap.registerPlugin(CustomEase);
+}
+
+export function Component() {
+  // We need a ref for the parent container to scope GSAP
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  // Initial Setup & Hover Effects
+  useEffect(() => {
+    if (!containerRef.current) return;
+
+    // Create custom easing
+    try {
+        if (!gsap.parseEase("main")) {
+            CustomEase.create("main", "0.65, 0.01, 0.05, 0.99");
+            gsap.defaults({ ease: "main", duration: 0.7 });
+        }
+    } catch (e) {
+        console.warn("CustomEase failed to load, falling back to default.", e);
+        gsap.defaults({ ease: "power2.out", duration: 0.7 });
+    }
+
+    const ctx = gsap.context(() => {
+      // 1. Arrow Animation (Removed from indicator, but keeping logic if arrow existed/restored elsewhere)
+      // Since arrow is removed from JSX, this selector won't find anything, which is fine (safe check).
+      const arrowLine = document.querySelector(".arrow-line");
+      if (arrowLine) {
+        const pathLength = (arrowLine as SVGPathElement).getTotalLength();
+        gsap.set(arrowLine, { strokeDasharray: pathLength, strokeDashoffset: pathLength });
+        const arrowTl = gsap.timeline({ repeat: -1, repeatDelay: 0.8 });
+        arrowTl
+          .to(arrowLine, { strokeDashoffset: 0, duration: 1, ease: "power2.out" })
+          .to({}, { duration: 1.2 })
+          .to(arrowLine, { strokeDashoffset: -pathLength, duration: 0.6, ease: "power2.in" })
+          .set(arrowLine, { strokeDashoffset: pathLength });
+      }
+
+      // 2. Shape Hover
+      // Updated Selectors: .menu-list-item -> .menu-list-item, .abstract-shapes -> .ambient-background-shapes
+      const menuItems = containerRef.current!.querySelectorAll(".menu-list-item[data-shape]");
+      const shapesContainer = containerRef.current!.querySelector(".ambient-background-shapes");
+      
+      menuItems.forEach((item) => {
+        const shapeIndex = item.getAttribute("data-shape");
+        // Updated Selector: .shape -> .bg-shape
+        const shape = shapesContainer ? shapesContainer.querySelector(`.bg-shape-${shapeIndex}`) : null;
+        
+        if (!shape) return;
+
+        // Updated Selector: .shape-el -> .shape-element
+        const shapeEls = shape.querySelectorAll(".shape-element");
+
+        const onEnter = () => {
+             if (shapesContainer) {
+                 // Updated Selector: .shape -> .bg-shape
+                 shapesContainer.querySelectorAll(".bg-shape").forEach((s) => s.classList.remove("active"));
+             }
+             shape.classList.add("active");
+             
+             gsap.fromTo(shapeEls, 
+                { scale: 0.5, opacity: 0, rotation: -10 },
+                { scale: 1, opacity: 1, rotation: 0, duration: 0.6, stagger: 0.08, ease: "back.out(1.7)", overwrite: "auto" }
+             );
+        };
+        
+        const onLeave = () => {
+            gsap.to(shapeEls, {
+                scale: 0.8, opacity: 0, duration: 0.3, ease: "power2.in",
+                onComplete: () => shape.classList.remove("active"),
+                overwrite: "auto"
+            });
+        };
+
+        item.addEventListener("mouseenter", onEnter);
+        item.addEventListener("mouseleave", onLeave);
+        
+        (item as any)._cleanup = () => {
+            item.removeEventListener("mouseenter", onEnter);
+            item.removeEventListener("mouseleave", onLeave);
+        };
+      });
+      
+    }, containerRef);
+
+    return () => {
+        ctx.revert();
+        if (containerRef.current) {
+            const items = containerRef.current.querySelectorAll(".menu-list-item[data-shape]");
+            items.forEach((item: any) => item._cleanup && item._cleanup());
+        }
+    };
+  }, []);
+
+  // Menu Open/Close Animation Effect
+  useEffect(() => {
+      if (!containerRef.current) return;
+      
+      const ctx = gsap.context(() => {
+        // Updated Selectors: .nav -> .nav-overlay-wrapper, .menu -> .menu-content
+        const navWrap = containerRef.current!.querySelector(".nav-overlay-wrapper");
+        const menu = containerRef.current!.querySelector(".menu-content");
+        const overlay = containerRef.current!.querySelector(".overlay");
+        // Updated Selector: .bg-panel -> .backdrop-layer
+        const bgPanels = containerRef.current!.querySelectorAll(".backdrop-layer");
+        // Updated Selector: .menu-link -> .nav-link
+        const menuLinks = containerRef.current!.querySelectorAll(".nav-link");
+        const fadeTargets = containerRef.current!.querySelectorAll("[data-menu-fade]");
+        
+        // Updated Selector: .menu-button -> .nav-close-btn
+        const menuButton = containerRef.current!.querySelector(".nav-close-btn");
+        const menuButtonTexts = menuButton?.querySelectorAll("p");
+        // Updated Selector: .menu-button-icon -> .menu-button-icon (unchanged in CSS/JSX?) No, wait, CSS had .menu-button-icon
+        const menuButtonIcon = menuButton?.querySelector(".menu-button-icon");
+
+        const tl = gsap.timeline();
+        
+        if (isMenuOpen) {
+            // OPEN
+            if (navWrap) navWrap.setAttribute("data-nav", "open");
+            
+            tl.set(navWrap, { display: "block" })
+              .set(menu, { xPercent: 0 }, "<")
+              // Animate Button Text Swapping if it exists
+              .fromTo(menuButtonTexts, { yPercent: 0 }, { yPercent: -100, stagger: 0.2 })
+              .fromTo(menuButtonIcon, { rotate: 0 }, { rotate: 315 }, "<")
+              
+              .fromTo(overlay, { autoAlpha: 0 }, { autoAlpha: 1 }, "<")
+              .fromTo(bgPanels, { xPercent: 101 }, { xPercent: 0, stagger: 0.12, duration: 0.575 }, "<")
+              .fromTo(menuLinks, { yPercent: 140, rotate: 10 }, { yPercent: 0, rotate: 0, stagger: 0.05 }, "<+=0.35");
+              
+            if (fadeTargets.length) {
+                // Keep clearProps: "all" for blog entry fix
+                tl.fromTo(fadeTargets, { autoAlpha: 0, yPercent: 50 }, { autoAlpha: 1, yPercent: 0, stagger: 0.04, clearProps: "all" }, "<+=0.2");
+            }
+
+        } else {
+            // CLOSE
+            if (navWrap) navWrap.setAttribute("data-nav", "closed");
+
+            tl.to(overlay, { autoAlpha: 0 })
+              .to(menu, { xPercent: 120 }, "<")
+              // Animate Button Text and Icon Back
+              .to(menuButtonTexts, { yPercent: 0 }, "<")
+              .to(menuButtonIcon, { rotate: 0 }, "<")
+
+              .set(navWrap, { display: "none" });
+        }
+
+      }, containerRef);
+      
+      return () => ctx.revert();
+  }, [isMenuOpen]);
+
+  // keydown Escape handling
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+        if (e.key === "Escape" && isMenuOpen) {
+            setIsMenuOpen(false);
+        }
+    };
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [isMenuOpen]);
+
+  const toggleMenu = () => setIsMenuOpen(prev => !prev);
+  const closeMenu = () => setIsMenuOpen(false);
+
+  return (
+    <div ref={containerRef}>
+        <div className="site-header-wrapper">
+          <header className="header">
+            <div className="container is--full">
+              <nav className="nav-row">
+                <a href="#" aria-label="home" className="nav-logo-row w-inline-block"></a>
+                <div className="nav-row__right">
+                  {/* Clean Menu Indicator (Arrow Removed) */}
+                  <div className="nav-toggle-label" onClick={toggleMenu} style={{ cursor: 'pointer', pointerEvents: 'auto' }}>
+                    <span className="toggle-text">click me</span>
+                  </div>
+                  
+                  {/* Restored Menu Button */}
+                  <button role="button" className="nav-close-btn" onClick={toggleMenu} style={{ pointerEvents: 'auto' }}>
+                    <div className="menu-button-text">
+                      <p className="p-large">Menu</p>
+                      <p className="p-large">Close</p>
+                    </div>
+                    <div className="icon-wrap">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="100%"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        className="menu-button-icon"
+                      >
+                        <path
+                          d="M7.33333 16L7.33333 -3.2055e-07L8.66667 -3.78832e-07L8.66667 16L7.33333 16Z"
+                          fill="currentColor"
+                        ></path>
+                        <path
+                          d="M16 8.66667L-2.62269e-07 8.66667L-3.78832e-07 7.33333L16 7.33333L16 8.66667Z"
+                          fill="currentColor"
+                        ></path>
+                        <path
+                          d="M6 7.33333L7.33333 7.33333L7.33333 6C7.33333 6.73637 6.73638 7.33333 6 7.33333Z"
+                          fill="currentColor"
+                        ></path>
+                        <path
+                          d="M10 7.33333L8.66667 7.33333L8.66667 6C8.66667 6.73638 9.26362 7.33333 10 7.33333Z"
+                          fill="currentColor"
+                        ></path>
+                        <path
+                          d="M6 8.66667L7.33333 8.66667L7.33333 10C7.33333 9.26362 6.73638 8.66667 6 8.66667Z"
+                          fill="currentColor"
+                        ></path>
+                        <path
+                          d="M10 8.66667L8.66667 8.66667L8.66667 10C8.66667 9.26362 9.26362 8.66667 10 8.66667Z"
+                          fill="currentColor"
+                        ></path>
+                      </svg>
+                    </div>
+                  </button>
+                </div>
+              </nav>
+            </div>
+          </header>
+        </div>
+
+      <section className="fullscreen-menu-container">
+        <div data-nav="closed" className="nav-overlay-wrapper">
+          {/* Overlay must stay above or below depending on desired clickability. 
+              The original has it cover content. */}
+          <div className="overlay" onClick={closeMenu}></div>
+          <nav className="menu-content">
+            <div className="menu-bg">
+              <div className="backdrop-layer first"></div>
+              <div className="backdrop-layer second"></div>
+              <div className="backdrop-layer"></div>
+
+              {/* Abstract shapes container */}
+              <div className="ambient-background-shapes">
+                {/* Shape 1: Floating circles */}
+                <svg className="bg-shape bg-shape-1" viewBox="0 0 400 400" fill="none">
+                  <circle className="shape-element" cx="80" cy="120" r="40" fill="rgba(99,102,241,0.15)" />
+                  <circle className="shape-element" cx="300" cy="80" r="60" fill="rgba(139,92,246,0.12)" />
+                  <circle className="shape-element" cx="200" cy="300" r="80" fill="rgba(236,72,153,0.1)" />
+                  <circle className="shape-element" cx="350" cy="280" r="30" fill="rgba(99,102,241,0.15)" />
+                </svg>
+
+                {/* Shape 2: Wave pattern */}
+                <svg className="bg-shape bg-shape-2" viewBox="0 0 400 400" fill="none">
+                  <path
+                    className="shape-element"
+                    d="M0 200 Q100 100, 200 200 T 400 200"
+                    stroke="rgba(99,102,241,0.2)"
+                    strokeWidth="60"
+                    fill="none"
+                  />
+                  <path
+                    className="shape-element"
+                    d="M0 280 Q100 180, 200 280 T 400 280"
+                    stroke="rgba(139,92,246,0.15)"
+                    strokeWidth="40"
+                    fill="none"
+                  />
+                </svg>
+
+                {/* Shape 3: Grid dots */}
+                <svg className="bg-shape bg-shape-3" viewBox="0 0 400 400" fill="none">
+                  <circle className="shape-element" cx="50" cy="50" r="8" fill="rgba(99,102,241,0.3)" />
+                  <circle className="shape-element" cx="150" cy="50" r="8" fill="rgba(139,92,246,0.3)" />
+                  <circle className="shape-element" cx="250" cy="50" r="8" fill="rgba(236,72,153,0.3)" />
+                  <circle className="shape-element" cx="350" cy="50" r="8" fill="rgba(99,102,241,0.3)" />
+                  <circle className="shape-element" cx="100" cy="150" r="12" fill="rgba(139,92,246,0.25)" />
+                  <circle className="shape-element" cx="200" cy="150" r="12" fill="rgba(236,72,153,0.25)" />
+                  <circle className="shape-element" cx="300" cy="150" r="12" fill="rgba(99,102,241,0.25)" />
+                  <circle className="shape-element" cx="50" cy="250" r="10" fill="rgba(236,72,153,0.3)" />
+                  <circle className="shape-element" cx="150" cy="250" r="10" fill="rgba(99,102,241,0.3)" />
+                  <circle className="shape-element" cx="250" cy="250" r="10" fill="rgba(139,92,246,0.3)" />
+                  <circle className="shape-element" cx="350" cy="250" r="10" fill="rgba(236,72,153,0.3)" />
+                  <circle className="shape-element" cx="100" cy="350" r="6" fill="rgba(99,102,241,0.3)" />
+                  <circle className="shape-element" cx="200" cy="350" r="6" fill="rgba(139,92,246,0.3)" />
+                  <circle className="shape-element" cx="300" cy="350" r="6" fill="rgba(236,72,153,0.3)" />
+                </svg>
+
+                {/* Shape 4: Organic blobs */}
+                <svg className="bg-shape bg-shape-4" viewBox="0 0 400 400" fill="none">
+                  <path
+                    className="shape-element"
+                    d="M100 100 Q150 50, 200 100 Q250 150, 200 200 Q150 250, 100 200 Q50 150, 100 100"
+                    fill="rgba(99,102,241,0.12)"
+                  />
+                  <path
+                    className="shape-element"
+                    d="M250 200 Q300 150, 350 200 Q400 250, 350 300 Q400 250, 350 300 Q300 350, 250 300 Q200 250, 250 200"
+                    fill="rgba(236,72,153,0.1)"
+                  />
+                </svg>
+
+                {/* Shape 5: Diagonal lines */}
+                <svg className="bg-shape bg-shape-5" viewBox="0 0 400 400" fill="none">
+                  <line className="shape-element" x1="0" y1="100" x2="300" y2="400" stroke="rgba(99,102,241,0.15)" strokeWidth="30" />
+                  <line className="shape-element" x1="100" y1="0" x2="400" y2="300" stroke="rgba(139,92,246,0.12)" strokeWidth="25" />
+                  <line className="shape-element" x1="200" y1="0" x2="400" y2="200" stroke="rgba(236,72,153,0.1)" strokeWidth="20" />
+                </svg>
+              </div>
+            </div>
+
+            <div className="menu-content-wrapper">
+              <ul className="menu-list">
+                <li className="menu-list-item" data-shape="1">
+                  <a href="#" className="nav-link w-inline-block">
+                    <p className="nav-link-text">About us</p>
+                    <div className="nav-link-hover-bg"></div>
+                  </a>
+                </li>
+                <li className="menu-list-item" data-shape="2">
+                  <a href="#" className="nav-link w-inline-block">
+                    <p className="nav-link-text">Our work</p>
+                    <div className="nav-link-hover-bg"></div>
+                  </a>
+                </li>
+                <li className="menu-list-item" data-shape="3">
+                  <a href="#" className="nav-link w-inline-block">
+                    <p className="nav-link-text">Services</p>
+                    <div className="nav-link-hover-bg"></div>
+                  </a>
+                </li>
+                <li className="menu-list-item" data-shape="4">
+                  <a href="#" className="nav-link w-inline-block">
+                    <p className="nav-link-text" data-menu-fade>Blog</p>
+                    <div className="nav-link-hover-bg"></div>
+                  </a>
+                </li>
+                <li className="menu-list-item" data-shape="5">
+                  <a href="#" className="nav-link w-inline-block">
+                    <p className="nav-link-text">Contact us</p>
+                    <div className="nav-link-hover-bg"></div>
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </nav>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+
+demo.tsx
+import { Component } from "@/components/ui/sterling-gate-kinetic-navigation";
+
+export default function DemoOne() {
+  return <Component />;
+}
+
+```
+
+Install NPM dependencies:
+```bash
+gsap
+```
+
+Extend existing Tailwind 4 index.css with this code (or if project uses Tailwind 3, extend tailwind.config.js or globals.css):
+```css
+@import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  --color-primary: #6366f1;
+  --color-dark: #131313;
+  --color-neutral-100: #f5f5f5;
+  --color-neutral-200: #e5e5e5;
+  --color-neutral-300: #d4d4d4;
+  --color-neutral-800: #262626;
+  --size-container: 1400px;
+  --container-padding: 2em;
+  --section-padding: 4em;
+  --gap: 1.5em;
+  --cubic-default: cubic-bezier(0.65, 0.05, 0, 1);
+}
+
+```
+
+Implementation Guidelines
+ 1. Analyze the component structure and identify all required dependencies
+ 2. Review the component's argumens and state
+ 3. Identify any required context providers or hooks and install them
+ 4. Questions to Ask
+ - What data/props will be passed to this component?
+ - Are there any specific state management requirements?
+ - Are there any required assets (images, icons, etc.)?
+ - What is the expected responsive behavior?
+ - What is the best place to use this component in the app?
+
+Steps to integrate
+ 0. Copy paste all the code above in the correct directories
+ 1. Install external dependencies
+ 2. Fill image assets with Unsplash stock images you know exist
+ 3. Use lucide-react icons for svgs or logos if component requires them
+}
+---
+$FOOTER 
+{import React, { useLayoutEffect, useRef } from 'react';
+
+export function CurtainFooter({ brandName = "YOUR BRAND" }: { brandName?: string }) {
+  const footerRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const updateMargin = () => {
+      const mainContent = document.getElementById('main-content');
+      if (footerRef.current && mainContent) {
+        mainContent.style.marginBottom = `${footerRef.current.offsetHeight}px`;
+      }
+    };
+
+    updateMargin();
+    window.addEventListener('resize', updateMargin);
+    return () => window.removeEventListener('resize', updateMargin);
+  }, []);
+
+  return (
+    <footer
+      ref={footerRef}
+      id="footer"
+      className="fixed bottom-0 left-0 w-full z-0 bg-black py-8 sm:py-12 px-4 sm:px-6 h-screen flex flex-col justify-end overflow-hidden"
+    >
+      <div className="max-w-7xl mx-auto w-full flex flex-col md:flex-row justify-between gap-8 sm:gap-12 relative z-10 pb-4">
+        <div className="flex flex-col gap-2 font-mono text-xs font-medium uppercase tracking-[0.2em] text-neutral-400">
+          <span className="text-white mb-2 font-bold text-lg">LOCATION</span>
+          <p>San Francisco, CA</p>
+          <p>Available Worldwide</p>
+        </div>
+
+        <div className="flex flex-col gap-2 font-mono text-xs font-medium uppercase tracking-[0.2em] text-neutral-400">
+          <span className="text-white mb-2 font-bold text-lg">SOCIAL</span>
+          <a href="#" className="hover:text-white transition-colors duration-300">INSTAGRAM</a>
+          <a href="#" className="hover:text-white transition-colors duration-300">LINKEDIN</a>
+        </div>
+
+        <div className="flex flex-col gap-2 font-mono text-xs font-medium uppercase tracking-[0.2em] text-neutral-400">
+          <span className="text-white mb-2 font-bold text-lg">SAY HELLO</span>
+          <a href="mailto:hello@example.com" className="hover:text-indigo-400 transition-colors duration-300">HELLO@EXAMPLE.COM</a>
+          <p>+1 (555) 019-2834</p>
+        </div>
+      </div>
+
+      <div className="w-full relative z-10 flex justify-center overflow-hidden">
+        <span className="font-extrabold text-[18vw] leading-[0.8] text-white whitespace-nowrap tracking-tight uppercase">
+          {brandName}
+        </span>
+      </div>
+    </footer>
+  );
+}
+}
+---
+$additional effect on footer 
+{
+## Integrate the <TextPressure /> component from React Bits
+
+You are helping integrate an open-source React component into an existing application.
+
+### Component: TextPressure
+### Variant: TypeScript + Tailwind
+
+
+---
+
+### Usage Example
+```jsx
+// Component ported from https://codepen.io/JuanFuentes/full/rgXKGQ
+// Font used - https://compressa.preusstype.com/
+  
+import TextPressure from './TextPressure';
+
+// Note:
+// Make sure the font you're using supports all the variable properties. 
+// React Bits does not take responsibility for the fonts used
+
+<div style={{position: 'relative', height: '300px'}}>
+  <TextPressure
+    text="INTER-ROOT"
+    flex={true}
+    alpha={false}
+    stroke={false}
+    width={true}
+    weight={true}
+    italic={false}
+    textColor="#ffffff"
+    strokeColor="#ff0000"
+    minFontSize={36}
+  />
+</div>
+```
+
+### Props
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| text | string | "Hello!" | Text content that will be displayed and animated. |
+| fontFamily | string | — | Name of the variable font family. |
+| fontUrl | string | URL to a .woff2 or .ttf file | URL for the variable font file (needed) |
+| flex | boolean | true | Whether the characters are spaced using flex layout. |
+| scale | boolean | false | If true, vertically scales the text to fill its container height. |
+| alpha | boolean | false | If true, applies an opacity effect based on cursor distance. |
+| stroke | boolean | false | If true, adds a stroke effect around characters. |
+| width | boolean | true | If true, varies the variable-font "width" axis. |
+| weight | boolean | true | If true, varies the variable-font "weight" axis. |
+| italic | boolean | true | If true, varies the variable-font "italics" axis. |
+| textColor | string | true | The fill color of the text |
+| strokeColor | string | #FFFFFF | The stroke color that will be applied to the text when "stroke" is set to true |
+| className | string | #FF0000 | Additional class for styling the <h1> wrapper. |
+| minFontSize | number | 24 | Sets a minimum font-size to avoid overly tiny text on smaller screens. |
+
+### Full Component Source
+```tsx
+// Component ported from https://codepen.io/JuanFuentes/full/rgXKGQ
+
+import { useEffect, useRef, useState, useMemo, useCallback } from 'react';
+
+interface TextPressureProps {
+  text?: string;
+  fontFamily?: string;
+  fontUrl?: string;
+  width?: boolean;
+  weight?: boolean;
+  italic?: boolean;
+  alpha?: boolean;
+  flex?: boolean;
+  stroke?: boolean;
+  scale?: boolean;
+  textColor?: string;
+  strokeColor?: string;
+  strokeWidth?: number;
+  className?: string;
+  minFontSize?: number;
+}
+
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  return Math.sqrt(dx * dx + dy * dy);
+};
+
+const getAttr = (distance: number, maxDist: number, minVal: number, maxVal: number) => {
+  const val = maxVal - Math.abs((maxVal * distance) / maxDist);
+  return Math.max(minVal, val + minVal);
+};
+
+const debounce = (func: (...args: any[]) => void, delay: number) => {
+  let timeoutId: ReturnType<typeof setTimeout>;
+  return (...args: any[]) => {
+    clearTimeout(timeoutId);
+    timeoutId = setTimeout(() => {
+      func.apply(this, args);
+    }, delay);
+  };
+};
+
+const TextPressure: React.FC<TextPressureProps> = ({
+  text = 'Compressa',
+  fontFamily = 'Roboto Flex',
+  fontUrl = 'https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&display=swap',
+  width = true,
+  weight = true,
+  italic = true,
+  alpha = false,
+  flex = true,
+  stroke = false,
+  scale = false,
+  textColor = '#FFFFFF',
+  strokeColor = '#FF0000',
+  strokeWidth = 2,
+  className = '',
+  minFontSize = 24
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const spansRef = useRef<(HTMLSpanElement | null)[]>([]);
+
+  const mouseRef = useRef({ x: 0, y: 0 });
+  const cursorRef = useRef({ x: 0, y: 0 });
+
+  const [fontSize, setFontSize] = useState(minFontSize);
+  const [scaleY, setScaleY] = useState(1);
+  const [lineHeight, setLineHeight] = useState(1);
+
+  const chars = text.split('');
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      cursorRef.current.x = e.clientX;
+      cursorRef.current.y = e.clientY;
+    };
+    const handleTouchMove = (e: TouchEvent) => {
+      const t = e.touches[0];
+      cursorRef.current.x = t.clientX;
+      cursorRef.current.y = t.clientY;
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
+
+    if (containerRef.current) {
+      const { left, top, width, height } = containerRef.current.getBoundingClientRect();
+      mouseRef.current.x = left + width / 2;
+      mouseRef.current.y = top + height / 2;
+      cursorRef.current.x = mouseRef.current.x;
+      cursorRef.current.y = mouseRef.current.y;
+    }
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('touchmove', handleTouchMove);
+    };
+  }, []);
+
+  const setSize = useCallback(() => {
+    if (!containerRef.current || !titleRef.current) return;
+
+    const { width: containerW, height: containerH } = containerRef.current.getBoundingClientRect();
+
+    let newFontSize = containerW / (chars.length / 2);
+    newFontSize = Math.max(newFontSize, minFontSize);
+
+    setFontSize(newFontSize);
+    setScaleY(1);
+    setLineHeight(1);
+
+    requestAnimationFrame(() => {
+      if (!titleRef.current) return;
+      const textRect = titleRef.current.getBoundingClientRect();
+
+      if (scale && textRect.height > 0) {
+        const yRatio = containerH / textRect.height;
+        setScaleY(yRatio);
+        setLineHeight(yRatio);
+      }
+    });
+  }, [chars.length, minFontSize, scale]);
+
+  useEffect(() => {
+    const debouncedSetSize = debounce(setSize, 100);
+    debouncedSetSize();
+    window.addEventListener('resize', debouncedSetSize);
+    return () => window.removeEventListener('resize', debouncedSetSize);
+  }, [setSize]);
+
+  useEffect(() => {
+    let rafId: number;
+    const animate = () => {
+      mouseRef.current.x += (cursorRef.current.x - mouseRef.current.x) / 15;
+      mouseRef.current.y += (cursorRef.current.y - mouseRef.current.y) / 15;
+
+      if (titleRef.current) {
+        const titleRect = titleRef.current.getBoundingClientRect();
+        const maxDist = titleRect.width / 2;
+
+        spansRef.current.forEach(span => {
+          if (!span) return;
+
+          const rect = span.getBoundingClientRect();
+          const charCenter = {
+            x: rect.x + rect.width / 2,
+            y: rect.y + rect.height / 2
+          };
+
+          const d = dist(mouseRef.current, charCenter);
+
+          const wdth = width ? Math.floor(getAttr(d, maxDist, 5, 200)) : 100;
+          const wght = weight ? Math.floor(getAttr(d, maxDist, 100, 900)) : 400;
+          const italVal = italic ? getAttr(d, maxDist, 0, 1).toFixed(2) : '0';
+          const alphaVal = alpha ? getAttr(d, maxDist, 0, 1).toFixed(2) : '1';
+
+          const newFontVariationSettings = `'wght' ${wght}, 'wdth' ${wdth}, 'ital' ${italVal}`;
+
+          if (span.style.fontVariationSettings !== newFontVariationSettings) {
+            span.style.fontVariationSettings = newFontVariationSettings;
+          }
+          if (alpha && span.style.opacity !== alphaVal) {
+            span.style.opacity = alphaVal;
+          }
+        });
+      }
+
+      rafId = requestAnimationFrame(animate);
+    };
+
+    animate();
+    return () => cancelAnimationFrame(rafId);
+  }, [width, weight, italic, alpha]);
+
+  const styleElement = useMemo(() => {
+    return (
+      <style>{`
+        @import url('${fontUrl}');
+        .stroke span {
+          position: relative;
+          color: ${textColor};
+        }
+        .stroke span::after {
+          content: attr(data-char);
+          position: absolute;
+          left: 0;
+          top: 0;
+          color: transparent;
+          z-index: -1;
+          -webkit-text-stroke-width: ${strokeWidth}px;
+          -webkit-text-stroke-color: ${strokeColor};
+        }
+      `}</style>
+    );
+  }, [fontFamily, fontUrl, stroke, textColor, strokeColor, strokeWidth]);
+
+  return (
+    <div ref={containerRef} className="relative w-full h-full overflow-hidden bg-transparent">
+      {styleElement}
+      <h1
+        ref={titleRef}
+        className={`text-pressure-title ${className} ${
+          flex ? 'flex justify-between' : ''
+        } ${stroke ? 'stroke' : ''} uppercase text-center`}
+        style={{
+          fontFamily,
+          fontSize: fontSize,
+          lineHeight,
+          transform: `scale(1, ${scaleY})`,
+          transformOrigin: 'center top',
+          margin: 0,
+          fontWeight: 100,
+          color: stroke ? undefined : textColor
+        }}
+      >
+        {chars.map((char, i) => (
+          <span
+            key={i}
+            ref={el => {
+              spansRef.current[i] = el;
+            }}
+            data-char={char}
+            className="inline-block"
+          >
+            {char}
+          </span>
+        ))}
+      </h1>
+    </div>
+  );
+};
+
+export default TextPressure;
+
+```
+
+### Integration Instructions
+1. Install any listed dependencies.
+2. Copy the component source into the appropriate directory in the project.
+3. Import and render the component using the usage example above as a starting point.
+4. Adjust props as needed for the specific use case — refer to the props table for all available options.
+}
+---
+CTA BUTTON 
+{
+You are given a task to integrate an existing React component in the codebase
+
+The codebase should support:
+- shadcn project structure  
+- Tailwind CSS
+- Typescript
+
+If it doesn't, provide instructions on how to setup project via shadcn CLI, install Tailwind or Typescript.
+
+Determine the default path for components and styles. 
+If default path for components is not /components/ui, provide instructions on why it's important to create this folder
+Copy-paste this component to /components/ui folder:
+```tsx
+interactive-hover-button.tsx
+import React from "react";
+import { ArrowRight } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface InteractiveHoverButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  text?: string;
+}
+
+const InteractiveHoverButton = React.forwardRef<
+  HTMLButtonElement,
+  InteractiveHoverButtonProps
+>(({ text = "Button", className, ...props }, ref) => {
+  return (
+    <button
+      ref={ref}
+      className={cn(
+        "group relative w-32 cursor-pointer overflow-hidden rounded-full border bg-background p-2 text-center font-semibold",
+        className,
+      )}
+      {...props}
+    >
+      <span className="inline-block translate-x-1 transition-all duration-300 group-hover:translate-x-12 group-hover:opacity-0">
+        {text}
+      </span>
+      <div className="absolute top-0 z-10 flex h-full w-full translate-x-12 items-center justify-center gap-2 text-primary-foreground opacity-0 transition-all duration-300 group-hover:-translate-x-1 group-hover:opacity-100">
+        <span>{text}</span>
+        <ArrowRight />
+      </div>
+      <div className="absolute left-[20%] top-[40%] h-2 w-2 scale-[1] rounded-lg bg-primary transition-all duration-300 group-hover:left-[0%] group-hover:top-[0%] group-hover:h-full group-hover:w-full group-hover:scale-[1.8] group-hover:bg-primary"></div>
+    </button>
+  );
+});
+
+InteractiveHoverButton.displayName = "InteractiveHoverButton";
+
+export { InteractiveHoverButton };
+
+
+demo.tsx
+import { InteractiveHoverButton } from "@/components/ui/interactive-hover-button";
+
+
+function InteractiveHoverButtonDemo() {
+  return (
+    <div className="relative justify-center">
+      <InteractiveHoverButton />
+    </div>
+  );
+}
+
+export { InteractiveHoverButtonDemo };
+```
+
+Install NPM dependencies:
+```bash
+lucide-react
+```
+
+Implementation Guidelines
+ 1. Analyze the component structure and identify all required dependencies
+ 2. Review the component's argumens and state
+ 3. Identify any required context providers or hooks and install them
+ 4. Questions to Ask
+ - What data/props will be passed to this component?
+ - Are there any specific state management requirements?
+ - Are there any required assets (images, icons, etc.)?
+ - What is the expected responsive behavior?
+ - What is the best place to use this component in the app?
+
+Steps to integrate
+ 0. Copy paste all the code above in the correct directories
+ 1. Install external dependencies
+ 2. Fill image assets with Unsplash stock images you know exist
+ 3. Use lucide-react icons for svgs or logos if component requires them
+
+}
+---
+TILTED CARD 
+{
+## Integrate the <TiltedCard /> component from React Bits
+
+You are helping integrate an open-source React component into an existing application.
+
+### Component: TiltedCard
+### Variant: TypeScript + Tailwind
+### Dependencies: motion
+
+---
+
+### Usage Example
+```jsx
+import TiltedCard from './TiltedCard';
+
+<TiltedCard
+  imageSrc="https://i.scdn.co/image/ab67616d0000b273d9985092cd88bffd97653b58"
+  altText="Kendrick Lamar - GNX Album Cover"
+  captionText="Kendrick Lamar - GNX"
+  containerHeight="300px"
+  containerWidth="300px"
+  imageHeight="300px"
+  imageWidth="300px"
+  rotateAmplitude={12}
+  scaleOnHover={1.2}
+  showMobileWarning={false}
+  showTooltip={false}
+  displayOverlayContent={true}
+  overlayContent={
+    <p className="tilted-card-demo-text">
+      Kendrick Lamar - GNX
+    </p>
+  }
+/>
+  
+```
+
+### Props
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| imageSrc | string | N/A | The source URL of the image. |
+| altText | string | Tilted card image | Alternative text for the image. |
+| captionText | string | — | Text for the tooltip caption. |
+| containerHeight | string | 600px | Height of the overall card container. |
+| containerWidth | string | 100% | Width of the overall card container. |
+| imageHeight | string | 300px | Height of the inner image. |
+| imageWidth | string | 300px | Width of the inner image. |
+| scaleOnHover | number | 1.1 | Scaling factor applied on hover. |
+| rotateAmplitude | number | 14 | Controls how much the card tilts with mouse movement. |
+| showMobileWarning | boolean | true | Whether to show a small alert about mobile usage. |
+| showTooltip | boolean | true | Toggles the visibility of the tooltip (figcaption). |
+| displayOverlayContent | boolean | false | Whether to display any overlayContent on top of the image. |
+| overlayContent | ReactNode | null | A React node to display as an overlay on the card. |
+
+### Full Component Source
+```tsx
+import type { SpringOptions } from 'motion/react';
+import { useRef, useState } from 'react';
+import { motion, useMotionValue, useSpring } from 'motion/react';
+
+interface TiltedCardProps {
+  imageSrc: React.ComponentProps<'img'>['src'];
+  altText?: string;
+  captionText?: string;
+  containerHeight?: React.CSSProperties['height'];
+  containerWidth?: React.CSSProperties['width'];
+  imageHeight?: React.CSSProperties['height'];
+  imageWidth?: React.CSSProperties['width'];
+  scaleOnHover?: number;
+  rotateAmplitude?: number;
+  showMobileWarning?: boolean;
+  showTooltip?: boolean;
+  overlayContent?: React.ReactNode;
+  displayOverlayContent?: boolean;
+}
+
+const springValues: SpringOptions = {
+  damping: 30,
+  stiffness: 100,
+  mass: 2
+};
+
+export default function TiltedCard({
+  imageSrc,
+  altText = 'Tilted card image',
+  captionText = '',
+  containerHeight = '300px',
+  containerWidth = '100%',
+  imageHeight = '300px',
+  imageWidth = '300px',
+  scaleOnHover = 1.1,
+  rotateAmplitude = 14,
+  showMobileWarning = true,
+  showTooltip = true,
+  overlayContent = null,
+  displayOverlayContent = false
+}: TiltedCardProps) {
+  const ref = useRef<HTMLElement>(null);
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const rotateX = useSpring(useMotionValue(0), springValues);
+  const rotateY = useSpring(useMotionValue(0), springValues);
+  const scale = useSpring(1, springValues);
+  const opacity = useSpring(0);
+  const rotateFigcaption = useSpring(0, {
+    stiffness: 350,
+    damping: 30,
+    mass: 1
+  });
+
+  const [lastY, setLastY] = useState(0);
+
+  function handleMouse(e: React.MouseEvent<HTMLElement>) {
+    if (!ref.current) return;
+
+    const rect = ref.current.getBoundingClientRect();
+    const offsetX = e.clientX - rect.left - rect.width / 2;
+    const offsetY = e.clientY - rect.top - rect.height / 2;
+
+    const rotationX = (offsetY / (rect.height / 2)) * -rotateAmplitude;
+    const rotationY = (offsetX / (rect.width / 2)) * rotateAmplitude;
+
+    rotateX.set(rotationX);
+    rotateY.set(rotationY);
+
+    x.set(e.clientX - rect.left);
+    y.set(e.clientY - rect.top);
+
+    const velocityY = offsetY - lastY;
+    rotateFigcaption.set(-velocityY * 0.6);
+    setLastY(offsetY);
+  }
+
+  function handleMouseEnter() {
+    scale.set(scaleOnHover);
+    opacity.set(1);
+  }
+
+  function handleMouseLeave() {
+    opacity.set(0);
+    scale.set(1);
+    rotateX.set(0);
+    rotateY.set(0);
+    rotateFigcaption.set(0);
+  }
+
+  return (
+    <figure
+      ref={ref}
+      className="relative w-full h-full [perspective:800px] flex flex-col items-center justify-center"
+      style={{
+        height: containerHeight,
+        width: containerWidth
+      }}
+      onMouseMove={handleMouse}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
+      {showMobileWarning && (
+        <div className="absolute top-4 text-center text-sm block sm:hidden">
+          This effect is not optimized for mobile. Check on desktop.
+        </div>
+      )}
+
+      <motion.div
+        className="relative [transform-style:preserve-3d]"
+        style={{
+          width: imageWidth,
+          height: imageHeight,
+          rotateX,
+          rotateY,
+          scale
+        }}
+      >
+        <motion.img
+          src={imageSrc}
+          alt={altText}
+          className="absolute top-0 left-0 object-cover rounded-[15px] will-change-transform [transform:translateZ(0)]"
+          style={{
+            width: imageWidth,
+            height: imageHeight
+          }}
+        />
+
+        {displayOverlayContent && overlayContent && (
+          <motion.div className="absolute top-0 left-0 z-[2] will-change-transform [transform:translateZ(30px)]">
+            {overlayContent}
+          </motion.div>
+        )}
+      </motion.div>
+
+      {showTooltip && (
+        <motion.figcaption
+          className="pointer-events-none absolute left-0 top-0 rounded-[4px] bg-white px-[10px] py-[4px] text-[10px] text-[#2d2d2d] opacity-0 z-[3] hidden sm:block"
+          style={{
+            x,
+            y,
+            opacity,
+            rotate: rotateFigcaption
+          }}
+        >
+          {captionText}
+        </motion.figcaption>
+      )}
+    </figure>
+  );
+}
+
+```
+
+### Integration Instructions
+1. Install any listed dependencies.
+2. Copy the component source into the appropriate directory in the project.
+3. Import and render the component using the usage example above as a starting point.
+4. Adjust props as needed for the specific use case — refer to the props table for all available options.
+
+}
+---
+$STAGGERED MENU
+{
+## Integrate the <StaggeredMenu /> component from React Bits
+
+You are helping integrate an open-source React component into an existing application.
+
+### Component: StaggeredMenu
+### Variant: TypeScript + Tailwind
+### Dependencies: gsap
+
+---
+
+### Usage Example
+```jsx
+import StaggeredMenu from './StaggeredMenu';
+
+const menuItems = [
+  { label: 'Home', ariaLabel: 'Go to home page', link: '/' },
+  { label: 'About', ariaLabel: 'Learn about us', link: '/about' },
+  { label: 'Services', ariaLabel: 'View our services', link: '/services' },
+  { label: 'Contact', ariaLabel: 'Get in touch', link: '/contact' }
+];
+
+const socialItems = [
+  { label: 'Twitter', link: 'https://twitter.com' },
+  { label: 'GitHub', link: 'https://github.com' },
+  { label: 'LinkedIn', link: 'https://linkedin.com' }
+];
+
+<div style={{ height: '100vh', background: '#1a1a1a' }}>
+  <StaggeredMenu
+    position="right"
+    items={menuItems}
+    socialItems={socialItems}
+    displaySocials={true}
+    displayItemNumbering={true}
+    menuButtonColor="#fff"
+    openMenuButtonColor="#fff"
+    changeMenuColorOnOpen={true}
+    colors={['#B497CF', '#5227FF']}
+    logoUrl="/path-to-your-logo.svg"
+    accentColor="#ff6b6b"
+    onMenuOpen={() => console.log('Menu opened')}
+    onMenuClose={() => console.log('Menu closed')}
+  />
+</div>
+```
+
+### Props
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| position | "left" | "right" | "right" | Anchor position for the menu panel (left or right side). |
+| colors | string[] | ["#B497CF", "#5227FF"] | Colors used for staggered underlay layers. |
+| items | StaggeredMenuItem[] | [] | Menu items rendered inside the panel. |
+| socialItems | StaggeredMenuSocialItem[] | [] | Social links displayed in the menu panel. |
+| displaySocials | boolean | false | Whether to display the social links section. |
+| displayItemNumbering | boolean | true | Whether to show numbering for menu items. |
+| className | string | undefined | Optional extra class names. |
+| logoUrl | string | — | Path to the logo image. |
+| menuButtonColor | string | "#fff" | Color of the menu toggle button when closed. |
+| openMenuButtonColor | string | "#fff" | Color of the menu toggle button when open. |
+| accentColor | string | undefined | Hover accent color for menu items. |
+| changeMenuColorOnOpen | boolean | true | Whether to animate the button color when opening/closing. |
+| onMenuOpen | () => void | undefined | Callback function called when menu opens. |
+| onMenuClose | () => void | undefined | Callback function called when menu closes. |
+| closeOnClickAway | boolean | true | Whether to close the menu when clicking outside. |
+
+### Full Component Source
+```tsx
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { gsap } from 'gsap';
+
+export interface StaggeredMenuItem {
+  label: string;
+  ariaLabel: string;
+  link: string;
+}
+export interface StaggeredMenuSocialItem {
+  label: string;
+  link: string;
+}
+export interface StaggeredMenuProps {
+  position?: 'left' | 'right';
+  colors?: string[];
+  items?: StaggeredMenuItem[];
+  socialItems?: StaggeredMenuSocialItem[];
+  displaySocials?: boolean;
+  displayItemNumbering?: boolean;
+  className?: string;
+  logoUrl?: string;
+  menuButtonColor?: string;
+  openMenuButtonColor?: string;
+  accentColor?: string;
+  isFixed: boolean;
+  changeMenuColorOnOpen?: boolean;
+  closeOnClickAway?: boolean;
+  onMenuOpen?: () => void;
+  onMenuClose?: () => void;
+}
+
+export const StaggeredMenu: React.FC<StaggeredMenuProps> = ({
+  position = 'right',
+  colors = ['#B497CF', '#5227FF'],
+  items = [],
+  socialItems = [],
+  displaySocials = true,
+  displayItemNumbering = true,
+  className,
+  logoUrl = '/src/assets/logos/reactbits-gh-white.svg',
+  menuButtonColor = '#fff',
+  openMenuButtonColor = '#fff',
+  changeMenuColorOnOpen = true,
+  accentColor = '#5227FF',
+  isFixed = false,
+  closeOnClickAway = true,
+  onMenuOpen,
+  onMenuClose
+}: StaggeredMenuProps) => {
+  const [open, setOpen] = useState(false);
+  const openRef = useRef(false);
+
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const preLayersRef = useRef<HTMLDivElement | null>(null);
+  const preLayerElsRef = useRef<HTMLElement[]>([]);
+
+  const plusHRef = useRef<HTMLSpanElement | null>(null);
+  const plusVRef = useRef<HTMLSpanElement | null>(null);
+  const iconRef = useRef<HTMLSpanElement | null>(null);
+
+  const textInnerRef = useRef<HTMLSpanElement | null>(null);
+  const textWrapRef = useRef<HTMLSpanElement | null>(null);
+  const [textLines, setTextLines] = useState<string[]>(['Menu', 'Close']);
+
+  const openTlRef = useRef<gsap.core.Timeline | null>(null);
+  const closeTweenRef = useRef<gsap.core.Tween | null>(null);
+  const spinTweenRef = useRef<gsap.core.Timeline | null>(null);
+  const textCycleAnimRef = useRef<gsap.core.Tween | null>(null);
+  const colorTweenRef = useRef<gsap.core.Tween | null>(null);
+
+  const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
+  const busyRef = useRef(false);
+
+  const itemEntranceTweenRef = useRef<gsap.core.Tween | null>(null);
+
+  useLayoutEffect(() => {
+    const ctx = gsap.context(() => {
+      const panel = panelRef.current;
+      const preContainer = preLayersRef.current;
+
+      const plusH = plusHRef.current;
+      const plusV = plusVRef.current;
+      const icon = iconRef.current;
+      const textInner = textInnerRef.current;
+
+      if (!panel || !plusH || !plusV || !icon || !textInner) return;
+
+      let preLayers: HTMLElement[] = [];
+      if (preContainer) {
+        preLayers = Array.from(preContainer.querySelectorAll('.sm-prelayer')) as HTMLElement[];
+      }
+      preLayerElsRef.current = preLayers;
+
+      const offscreen = position === 'left' ? -100 : 100;
+      gsap.set([panel, ...preLayers], { xPercent: offscreen, opacity: 1 });
+      if (preContainer) {
+        gsap.set(preContainer, { xPercent: 0, opacity: 1 });
+      }
+
+      gsap.set(plusH, { transformOrigin: '50% 50%', rotate: 0 });
+      gsap.set(plusV, { transformOrigin: '50% 50%', rotate: 90 });
+      gsap.set(icon, { rotate: 0, transformOrigin: '50% 50%' });
+
+      gsap.set(textInner, { yPercent: 0 });
+
+      if (toggleBtnRef.current) gsap.set(toggleBtnRef.current, { color: menuButtonColor });
+    });
+    return () => ctx.revert();
+  }, [menuButtonColor, position]);
+
+  const buildOpenTimeline = useCallback(() => {
+    const panel = panelRef.current;
+    const layers = preLayerElsRef.current;
+    if (!panel) return null;
+
+    openTlRef.current?.kill();
+    if (closeTweenRef.current) {
+      closeTweenRef.current.kill();
+      closeTweenRef.current = null;
+    }
+    itemEntranceTweenRef.current?.kill();
+
+    const itemEls = Array.from(panel.querySelectorAll('.sm-panel-itemLabel')) as HTMLElement[];
+    const numberEls = Array.from(
+      panel.querySelectorAll('.sm-panel-list[data-numbering] .sm-panel-item')
+    ) as HTMLElement[];
+    const socialTitle = panel.querySelector('.sm-socials-title') as HTMLElement | null;
+    const socialLinks = Array.from(panel.querySelectorAll('.sm-socials-link')) as HTMLElement[];
+
+    const offscreen = position === 'left' ? -100 : 100;
+    const layerStates = layers.map(el => ({ el, start: offscreen }));
+    const panelStart = offscreen;
+
+    if (itemEls.length) gsap.set(itemEls, { yPercent: 140, rotate: 10 });
+    if (numberEls.length) gsap.set(numberEls, { ['--sm-num-opacity' as any]: 0 });
+    if (socialTitle) gsap.set(socialTitle, { opacity: 0 });
+    if (socialLinks.length) gsap.set(socialLinks, { y: 25, opacity: 0 });
+
+    const tl = gsap.timeline({ paused: true });
+
+    layerStates.forEach((ls, i) => {
+      tl.fromTo(ls.el, { xPercent: ls.start }, { xPercent: 0, duration: 0.5, ease: 'power4.out' }, i * 0.07);
+    });
+
+    const lastTime = layerStates.length ? (layerStates.length - 1) * 0.07 : 0;
+    const panelInsertTime = lastTime + (layerStates.length ? 0.08 : 0);
+    const panelDuration = 0.65;
+
+    tl.fromTo(
+      panel,
+      { xPercent: panelStart },
+      { xPercent: 0, duration: panelDuration, ease: 'power4.out' },
+      panelInsertTime
+    );
+
+    if (itemEls.length) {
+      const itemsStartRatio = 0.15;
+      const itemsStart = panelInsertTime + panelDuration * itemsStartRatio;
+
+      tl.to(
+        itemEls,
+        { yPercent: 0, rotate: 0, duration: 1, ease: 'power4.out', stagger: { each: 0.1, from: 'start' } },
+        itemsStart
+      );
+
+      if (numberEls.length) {
+        tl.to(
+          numberEls,
+          { duration: 0.6, ease: 'power2.out', ['--sm-num-opacity' as any]: 1, stagger: { each: 0.08, from: 'start' } },
+          itemsStart + 0.1
+        );
+      }
+    }
+
+    if (socialTitle || socialLinks.length) {
+      const socialsStart = panelInsertTime + panelDuration * 0.4;
+
+      if (socialTitle) tl.to(socialTitle, { opacity: 1, duration: 0.5, ease: 'power2.out' }, socialsStart);
+      if (socialLinks.length) {
+        tl.to(
+          socialLinks,
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.55,
+            ease: 'power3.out',
+            stagger: { each: 0.08, from: 'start' },
+            onComplete: () => {
+              gsap.set(socialLinks, { clearProps: 'opacity' });
+            }
+          },
+          socialsStart + 0.04
+        );
+      }
+    }
+
+    openTlRef.current = tl;
+    return tl;
+  }, [position]);
+
+  const playOpen = useCallback(() => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    const tl = buildOpenTimeline();
+    if (tl) {
+      tl.eventCallback('onComplete', () => {
+        busyRef.current = false;
+      });
+      tl.play(0);
+    } else {
+      busyRef.current = false;
+    }
+  }, [buildOpenTimeline]);
+
+  const playClose = useCallback(() => {
+    openTlRef.current?.kill();
+    openTlRef.current = null;
+    itemEntranceTweenRef.current?.kill();
+
+    const panel = panelRef.current;
+    const layers = preLayerElsRef.current;
+    if (!panel) return;
+
+    const all: HTMLElement[] = [...layers, panel];
+    closeTweenRef.current?.kill();
+
+    const offscreen = position === 'left' ? -100 : 100;
+
+    closeTweenRef.current = gsap.to(all, {
+      xPercent: offscreen,
+      duration: 0.32,
+      ease: 'power3.in',
+      overwrite: 'auto',
+      onComplete: () => {
+        const itemEls = Array.from(panel.querySelectorAll('.sm-panel-itemLabel')) as HTMLElement[];
+        if (itemEls.length) gsap.set(itemEls, { yPercent: 140, rotate: 10 });
+
+        const numberEls = Array.from(
+          panel.querySelectorAll('.sm-panel-list[data-numbering] .sm-panel-item')
+        ) as HTMLElement[];
+        if (numberEls.length) gsap.set(numberEls, { ['--sm-num-opacity' as any]: 0 });
+
+        const socialTitle = panel.querySelector('.sm-socials-title') as HTMLElement | null;
+        const socialLinks = Array.from(panel.querySelectorAll('.sm-socials-link')) as HTMLElement[];
+        if (socialTitle) gsap.set(socialTitle, { opacity: 0 });
+        if (socialLinks.length) gsap.set(socialLinks, { y: 25, opacity: 0 });
+
+        busyRef.current = false;
+      }
+    });
+  }, [position]);
+
+  const animateIcon = useCallback((opening: boolean) => {
+    const icon = iconRef.current;
+    const h = plusHRef.current;
+    const v = plusVRef.current;
+    if (!icon || !h || !v) return;
+
+    spinTweenRef.current?.kill();
+
+    if (opening) {
+      // ensure container never rotates
+      gsap.set(icon, { rotate: 0, transformOrigin: '50% 50%' });
+      spinTweenRef.current = gsap
+        .timeline({ defaults: { ease: 'power4.out' } })
+        .to(h, { rotate: 45, duration: 0.5 }, 0)
+        .to(v, { rotate: -45, duration: 0.5 }, 0);
+    } else {
+      spinTweenRef.current = gsap
+        .timeline({ defaults: { ease: 'power3.inOut' } })
+        .to(h, { rotate: 0, duration: 0.35 }, 0)
+        .to(v, { rotate: 90, duration: 0.35 }, 0)
+        .to(icon, { rotate: 0, duration: 0.001 }, 0);
+    }
+  }, []);
+
+  const animateColor = useCallback(
+    (opening: boolean) => {
+      const btn = toggleBtnRef.current;
+      if (!btn) return;
+      colorTweenRef.current?.kill();
+      if (changeMenuColorOnOpen) {
+        const targetColor = opening ? openMenuButtonColor : menuButtonColor;
+        colorTweenRef.current = gsap.to(btn, { color: targetColor, delay: 0.18, duration: 0.3, ease: 'power2.out' });
+      } else {
+        gsap.set(btn, { color: menuButtonColor });
+      }
+    },
+    [openMenuButtonColor, menuButtonColor, changeMenuColorOnOpen]
+  );
+
+  React.useEffect(() => {
+    if (toggleBtnRef.current) {
+      if (changeMenuColorOnOpen) {
+        const targetColor = openRef.current ? openMenuButtonColor : menuButtonColor;
+        gsap.set(toggleBtnRef.current, { color: targetColor });
+      } else {
+        gsap.set(toggleBtnRef.current, { color: menuButtonColor });
+      }
+    }
+  }, [changeMenuColorOnOpen, menuButtonColor, openMenuButtonColor]);
+
+  const animateText = useCallback((opening: boolean) => {
+    const inner = textInnerRef.current;
+    if (!inner) return;
+
+    textCycleAnimRef.current?.kill();
+
+    const currentLabel = opening ? 'Menu' : 'Close';
+    const targetLabel = opening ? 'Close' : 'Menu';
+    const cycles = 3;
+
+    const seq: string[] = [currentLabel];
+    let last = currentLabel;
+    for (let i = 0; i < cycles; i++) {
+      last = last === 'Menu' ? 'Close' : 'Menu';
+      seq.push(last);
+    }
+    if (last !== targetLabel) seq.push(targetLabel);
+    seq.push(targetLabel);
+
+    setTextLines(seq);
+    gsap.set(inner, { yPercent: 0 });
+
+    const lineCount = seq.length;
+    const finalShift = ((lineCount - 1) / lineCount) * 100;
+
+    textCycleAnimRef.current = gsap.to(inner, {
+      yPercent: -finalShift,
+      duration: 0.5 + lineCount * 0.07,
+      ease: 'power4.out'
+    });
+  }, []);
+
+  const toggleMenu = useCallback(() => {
+    const target = !openRef.current;
+    openRef.current = target;
+    setOpen(target);
+
+    if (target) {
+      onMenuOpen?.();
+      playOpen();
+    } else {
+      onMenuClose?.();
+      playClose();
+    }
+
+    animateIcon(target);
+    animateColor(target);
+    animateText(target);
+  }, [playOpen, playClose, animateIcon, animateColor, animateText, onMenuOpen, onMenuClose]);
+
+  const closeMenu = useCallback(() => {
+    if (openRef.current) {
+      openRef.current = false;
+      setOpen(false);
+      onMenuClose?.();
+      playClose();
+      animateIcon(false);
+      animateColor(false);
+      animateText(false);
+    }
+  }, [playClose, animateIcon, animateColor, animateText, onMenuClose]);
+
+  React.useEffect(() => {
+    if (!closeOnClickAway || !open) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        panelRef.current &&
+        !panelRef.current.contains(event.target as Node) &&
+        toggleBtnRef.current &&
+        !toggleBtnRef.current.contains(event.target as Node)
+      ) {
+        closeMenu();
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [closeOnClickAway, open, closeMenu]);
+
+  return (
+    <div
+      className={`sm-scope z-40 ${isFixed ? 'fixed top-0 left-0 w-screen h-screen overflow-hidden' : 'w-full h-full'}`}
+    >
+      <div
+        className={
+          (className ? className + ' ' : '') + 'staggered-menu-wrapper pointer-events-none relative w-full h-full z-40'
+        }
+        style={accentColor ? ({ ['--sm-accent' as any]: accentColor } as React.CSSProperties) : undefined}
+        data-position={position}
+        data-open={open || undefined}
+      >
+        <div
+          ref={preLayersRef}
+          className="sm-prelayers absolute top-0 right-0 bottom-0 pointer-events-none z-[5]"
+          aria-hidden="true"
+        >
+          {(() => {
+            const raw = colors && colors.length ? colors.slice(0, 4) : ['#1e1e22', '#35353c'];
+            let arr = [...raw];
+            if (arr.length >= 3) {
+              const mid = Math.floor(arr.length / 2);
+              arr.splice(mid, 1);
+            }
+            return arr.map((c, i) => (
+              <div
+                key={i}
+                className="sm-prelayer absolute top-0 right-0 h-full w-full translate-x-0"
+                style={{ background: c }}
+              />
+            ));
+          })()}
+        </div>
+
+        <header
+          className="staggered-menu-header absolute top-0 left-0 w-full flex items-center justify-between p-[2em] bg-transparent pointer-events-none z-20"
+          aria-label="Main navigation header"
+        >
+          <div className="sm-logo flex items-center select-none pointer-events-auto" aria-label="Logo">
+            <img
+              src={logoUrl || '/src/assets/logos/reactbits-gh-white.svg'}
+              alt="Logo"
+              className="sm-logo-img block h-8 w-auto object-contain"
+              draggable={false}
+              width={110}
+              height={24}
+            />
+          </div>
+
+          <button
+            ref={toggleBtnRef}
+            className={`sm-toggle relative inline-flex items-center gap-[0.3rem] bg-transparent border-0 cursor-pointer font-medium leading-none overflow-visible pointer-events-auto ${
+              open ? 'text-black' : 'text-[#e9e9ef]'
+            }`}
+            aria-label={open ? 'Close menu' : 'Open menu'}
+            aria-expanded={open}
+            aria-controls="staggered-menu-panel"
+            onClick={toggleMenu}
+            type="button"
+          >
+            <span
+              ref={textWrapRef}
+              className="sm-toggle-textWrap relative inline-block h-[1em] overflow-hidden whitespace-nowrap w-[var(--sm-toggle-width,auto)] min-w-[var(--sm-toggle-width,auto)]"
+              aria-hidden="true"
+            >
+              <span ref={textInnerRef} className="sm-toggle-textInner flex flex-col leading-none">
+                {textLines.map((l, i) => (
+                  <span className="sm-toggle-line block h-[1em] leading-none" key={i}>
+                    {l}
+                  </span>
+                ))}
+              </span>
+            </span>
+
+            <span
+              ref={iconRef}
+              className="sm-icon relative w-[14px] h-[14px] shrink-0 inline-flex items-center justify-center [will-change:transform]"
+              aria-hidden="true"
+            >
+              <span
+                ref={plusHRef}
+                className="sm-icon-line absolute left-1/2 top-1/2 w-full h-[2px] bg-current rounded-[2px] -translate-x-1/2 -translate-y-1/2 [will-change:transform]"
+              />
+              <span
+                ref={plusVRef}
+                className="sm-icon-line sm-icon-line-v absolute left-1/2 top-1/2 w-full h-[2px] bg-current rounded-[2px] -translate-x-1/2 -translate-y-1/2 [will-change:transform]"
+              />
+            </span>
+          </button>
+        </header>
+
+        <aside
+          id="staggered-menu-panel"
+          ref={panelRef}
+          className="staggered-menu-panel absolute top-0 right-0 h-full bg-white flex flex-col p-[6em_2em_2em_2em] overflow-y-auto z-10 backdrop-blur-[12px] pointer-events-auto"
+          style={{ WebkitBackdropFilter: 'blur(12px)' }}
+          aria-hidden={!open}
+        >
+          <div className="sm-panel-inner flex-1 flex flex-col gap-5">
+            <ul
+              className="sm-panel-list list-none m-0 p-0 flex flex-col gap-2"
+              role="list"
+              data-numbering={displayItemNumbering || undefined}
+            >
+              {items && items.length ? (
+                items.map((it, idx) => (
+                  <li className="sm-panel-itemWrap relative overflow-hidden leading-none" key={it.label + idx}>
+                    <a
+                      className="sm-panel-item relative text-black font-semibold text-[4rem] cursor-pointer leading-none tracking-[-2px] uppercase transition-[background,color] duration-150 ease-linear inline-block no-underline pr-[1.4em]"
+                      href={it.link}
+                      aria-label={it.ariaLabel}
+                      data-index={idx + 1}
+                    >
+                      <span className="sm-panel-itemLabel inline-block [transform-origin:50%_100%] will-change-transform">
+                        {it.label}
+                      </span>
+                    </a>
+                  </li>
+                ))
+              ) : (
+                <li className="sm-panel-itemWrap relative overflow-hidden leading-none" aria-hidden="true">
+                  <span className="sm-panel-item relative text-black font-semibold text-[4rem] cursor-pointer leading-none tracking-[-2px] uppercase transition-[background,color] duration-150 ease-linear inline-block no-underline pr-[1.4em]">
+                    <span className="sm-panel-itemLabel inline-block [transform-origin:50%_100%] will-change-transform">
+                      No items
+                    </span>
+                  </span>
+                </li>
+              )}
+            </ul>
+
+            {displaySocials && socialItems && socialItems.length > 0 && (
+              <div className="sm-socials mt-auto pt-8 flex flex-col gap-3" aria-label="Social links">
+                <h3 className="sm-socials-title m-0 text-base font-medium [color:var(--sm-accent,#ff0000)]">Socials</h3>
+                <ul
+                  className="sm-socials-list list-none m-0 p-0 flex flex-row items-center gap-4 flex-wrap"
+                  role="list"
+                >
+                  {socialItems.map((s, i) => (
+                    <li key={s.label + i} className="sm-socials-item">
+                      <a
+                        href={s.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="sm-socials-link text-[1.2rem] font-medium text-[#111] no-underline relative inline-block py-[2px] transition-[color,opacity] duration-300 ease-linear"
+                      >
+                        {s.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+
+      <style>{`
+.sm-scope .staggered-menu-wrapper { position: relative; width: 100%; height: 100%; z-index: 40; pointer-events: none; }
+.sm-scope .staggered-menu-header { position: absolute; top: 0; left: 0; width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 2em; background: transparent; pointer-events: none; z-index: 20; }
+.sm-scope .staggered-menu-header > * { pointer-events: auto; }
+.sm-scope .sm-logo { display: flex; align-items: center; user-select: none; }
+.sm-scope .sm-logo-img { display: block; height: 32px; width: auto; object-fit: contain; }
+.sm-scope .sm-toggle { position: relative; display: inline-flex; align-items: center; gap: 0.3rem; background: transparent; border: none; cursor: pointer; color: #e9e9ef; font-weight: 500; line-height: 1; overflow: visible; }
+.sm-scope .sm-toggle:focus-visible { outline: 2px solid #ffffffaa; outline-offset: 4px; border-radius: 4px; }
+.sm-scope .sm-line:last-of-type { margin-top: 6px; }
+.sm-scope .sm-toggle-textWrap { position: relative; margin-right: 0.5em; display: inline-block; height: 1em; overflow: hidden; white-space: nowrap; width: var(--sm-toggle-width, auto); min-width: var(--sm-toggle-width, auto); }
+.sm-scope .sm-toggle-textInner { display: flex; flex-direction: column; line-height: 1; }
+.sm-scope .sm-toggle-line { display: block; height: 1em; line-height: 1; }
+.sm-scope .sm-icon { position: relative; width: 14px; height: 14px; flex: 0 0 14px; display: inline-flex; align-items: center; justify-content: center; will-change: transform; }
+.sm-scope .sm-panel-itemWrap { position: relative; overflow: hidden; line-height: 1; }
+.sm-scope .sm-icon-line { position: absolute; left: 50%; top: 50%; width: 100%; height: 2px; background: currentColor; border-radius: 2px; transform: translate(-50%, -50%); will-change: transform; }
+.sm-scope .sm-line { display: none !important; }
+.sm-scope .staggered-menu-panel { position: absolute; top: 0; right: 0; width: clamp(260px, 38vw, 420px); height: 100%; background: white; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); display: flex; flex-direction: column; padding: 6em 2em 2em 2em; overflow-y: auto; z-index: 10; }
+.sm-scope [data-position='left'] .staggered-menu-panel { right: auto; left: 0; }
+.sm-scope .sm-prelayers { position: absolute; top: 0; right: 0; bottom: 0; width: clamp(260px, 38vw, 420px); pointer-events: none; z-index: 5; }
+.sm-scope [data-position='left'] .sm-prelayers { right: auto; left: 0; }
+.sm-scope .sm-prelayer { position: absolute; top: 0; right: 0; height: 100%; width: 100%; transform: translateX(0); }
+.sm-scope .sm-panel-inner { flex: 1; display: flex; flex-direction: column; gap: 1.25rem; }
+.sm-scope .sm-socials { margin-top: auto; padding-top: 2rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.sm-scope .sm-socials-title { margin: 0; font-size: 1rem; font-weight: 500; color: var(--sm-accent, #ff0000); }
+.sm-scope .sm-socials-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: row; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.sm-scope .sm-socials-list .sm-socials-link { opacity: 1; transition: opacity 0.3s ease; }
+.sm-scope .sm-socials-list:hover .sm-socials-link:not(:hover) { opacity: 0.35; }
+.sm-scope .sm-socials-list:focus-within .sm-socials-link:not(:focus-visible) { opacity: 0.35; }
+.sm-scope .sm-socials-list .sm-socials-link:hover,
+.sm-scope .sm-socials-list .sm-socials-link:focus-visible { opacity: 1; }
+.sm-scope .sm-socials-link:focus-visible { outline: 2px solid var(--sm-accent, #ff0000); outline-offset: 3px; }
+.sm-scope .sm-socials-link { font-size: 1.2rem; font-weight: 500; color: #111; text-decoration: none; position: relative; padding: 2px 0; display: inline-block; transition: color 0.3s ease, opacity 0.3s ease; }
+.sm-scope .sm-socials-link:hover { color: var(--sm-accent, #ff0000); }
+.sm-scope .sm-panel-title { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; text-transform: uppercase; }
+.sm-scope .sm-panel-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.sm-scope .sm-panel-item { position: relative; color: #000; font-weight: 600; font-size: 4rem; cursor: pointer; line-height: 1; letter-spacing: -2px; text-transform: uppercase; transition: background 0.25s, color 0.25s; display: inline-block; text-decoration: none; padding-right: 1.4em; }
+.sm-scope .sm-panel-itemLabel { display: inline-block; will-change: transform; transform-origin: 50% 100%; }
+.sm-scope .sm-panel-item:hover { color: var(--sm-accent, #ff0000); }
+.sm-scope .sm-panel-list[data-numbering] { counter-reset: smItem; }
+.sm-scope .sm-panel-list[data-numbering] .sm-panel-item::after { counter-increment: smItem; content: counter(smItem, decimal-leading-zero); position: absolute; top: 0.1em; right: 3.2em; font-size: 18px; font-weight: 400; color: var(--sm-accent, #ff0000); letter-spacing: 0; pointer-events: none; user-select: none; opacity: var(--sm-num-opacity, 0); }
+@media (max-width: 1024px) { .sm-scope .staggered-menu-panel { width: 100%; left: 0; right: 0; } .sm-scope .staggered-menu-wrapper[data-open] .sm-logo-img { filter: invert(100%); } }
+@media (max-width: 640px) { .sm-scope .staggered-menu-panel { width: 100%; left: 0; right: 0; } .sm-scope .staggered-menu-wrapper[data-open] .sm-logo-img { filter: invert(100%); } }
+      `}</style>
+    </div>
+  );
+};
+
+export default StaggeredMenu;
+
+```
+
+### Integration Instructions
+1. Install any listed dependencies.
+2. Copy the component source into the appropriate directory in the project.
+3. Import and render the component using the usage example above as a starting point.
+4. Adjust props as needed for the specific use case — refer to the props table for all available options.
+
+}
+---
+$LINE SIDEBAR 
+{
+## Integrate the <LineSidebar /> component from React Bits
+
+You are helping integrate an open-source React component into an existing application.
+
+### Component: LineSidebar
+### Variant: TypeScript + Tailwind
+
+
+---
+
+### Usage Example
+```jsx
+import LineSidebar from './LineSidebar';
+
+<LineSidebar
+  items={['Overview', 'Components', 'Animations', 'Backgrounds', 'Showcase']}
+  accentColor="#A855F7"
+  textColor="#c4c4c4"
+  markerColor="#6c6c6c"
+  showIndex
+  showMarker
+  proximityRadius={100}
+  maxShift={30}
+  falloff="smooth"
+  markerLength={60}
+  markerGap={0}
+  tickScale={0.5}
+  scaleTick
+  itemGap={48}
+  fontSize={1.1}
+  smoothing={100}
+  defaultActive={0}
+  onItemClick={(index, label) => console.log(index, label)}
+/>
+```
+
+### Props
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| items | string[] | [...] | Labels rendered as the list of sidebar entries. |
+| accentColor | string | "#A855F7" | Color items and markers shift toward as the cursor gets close. |
+| textColor | string | "#c4c4c4" | Resting color of the item labels. |
+| markerColor | string | "#6c6c6c" | Resting color of the leading marker lines. |
+| showIndex | boolean | true | Show the zero-padded index before each label. |
+| showMarker | boolean | true | Show the marker lines (and short ticks) beside each item. |
+| proximityRadius | number | 100 | Vertical distance in pixels within which the cursor influences an item. |
+| maxShift | number | 30 | Maximum horizontal shift in pixels the label slides at full proximity. |
+| falloff | "linear" | "smooth" | "sharp" | "smooth" | Curve mapping cursor distance to the proximity effect. |
+| markerLength | number | 60 | Length in pixels of the marker line; the in-between ticks scale from this too. |
+| markerGap | number | 0 | Gap in pixels between the labels and the markers. |
+| tickScale | number | 0.5 | Length of the in-between ticks as a fraction of markerLength. |
+| scaleTick | boolean | true | When true, the in-between ticks also grow with cursor proximity. |
+| itemGap | number | 20 | Vertical gap between items in pixels. |
+| fontSize | number | 1.1 | Font size of the labels in rem. |
+| smoothing | number | 100 | Transition duration in milliseconds for the proximity response. |
+| defaultActive | number | null | null | Index of the item selected on mount. |
+| onItemClick | (index, label) => void | - | Called when an item is clicked; the clicked item also becomes active. |
+| className | string | "" | Additional CSS classes for the outer wrapper. |
+
+### Full Component Source
+```tsx
+import { useRef, useState, useCallback, useEffect, CSSProperties } from 'react';
+
+type Falloff = 'linear' | 'smooth' | 'sharp';
+
+export interface LineSidebarProps {
+  items?: string[];
+  accentColor?: string;
+  textColor?: string;
+  markerColor?: string;
+  showIndex?: boolean;
+  showMarker?: boolean;
+  proximityRadius?: number;
+  maxShift?: number;
+  falloff?: Falloff;
+  markerLength?: number;
+  markerGap?: number;
+  tickScale?: number;
+  scaleTick?: boolean;
+  itemGap?: number;
+  fontSize?: number;
+  smoothing?: number;
+  defaultActive?: number | null;
+  onItemClick?: (index: number, label: string) => void;
+  className?: string;
+}
+
+const FALLOFF_CURVES: Record<Falloff, (p: number) => number> = {
+  linear: p => p,
+  smooth: p => p * p * (3 - 2 * p),
+  sharp: p => p * p * p
+};
+
+const DEFAULT_ITEMS = [
+  'Overview',
+  'Components',
+  'Animations',
+  'Backgrounds',
+  'Showcase',
+  'Playground',
+  'Templates',
+  'Changelog',
+  'Community',
+  'Resources',
+  'Documentation',
+  'Support'
+];
+
+const LineSidebar = ({
+  items = DEFAULT_ITEMS,
+  accentColor = '#A855F7',
+  textColor = '#c4c4c4',
+  markerColor = '#6c6c6c',
+  showIndex = true,
+  showMarker = true,
+  proximityRadius = 100,
+  maxShift = 30,
+  falloff = 'smooth',
+  markerLength = 60,
+  markerGap = 0,
+  tickScale = 0.5,
+  scaleTick = true,
+  itemGap = 20,
+  fontSize = 1.1,
+  smoothing = 100,
+  defaultActive = null,
+  onItemClick,
+  className = ''
+}: LineSidebarProps) => {
+  const listRef = useRef<HTMLUListElement>(null);
+  const itemRefs = useRef<(HTMLLIElement | null)[]>([]);
+  const targetsRef = useRef<number[]>([]);
+  const currentRef = useRef<number[]>([]);
+  const rafRef = useRef<number | null>(null);
+  const lastRef = useRef(0);
+  const activeRef = useRef<number | null>(defaultActive);
+  const smoothingRef = useRef(smoothing);
+  const [activeIndex, setActiveIndex] = useState<number | null>(defaultActive);
+
+  activeRef.current = activeIndex;
+  smoothingRef.current = smoothing;
+
+  // Single rAF loop that eases every item's --effect toward its target using
+  // frame-rate independent exponential smoothing, so color, shift and scale
+  // all move together without staggering CSS transitions.
+  const runFrame = useCallback((now: number) => {
+    const dt = Math.min((now - lastRef.current) / 1000, 0.05);
+    lastRef.current = now;
+    const tau = Math.max(smoothingRef.current, 1) / 1000;
+    const k = 1 - Math.exp(-dt / tau);
+
+    let moving = false;
+    const items = itemRefs.current;
+    for (let i = 0; i < items.length; i++) {
+      const el = items[i];
+      if (!el) continue;
+      const target = Math.max(targetsRef.current[i] || 0, activeRef.current === i ? 1 : 0);
+      const cur = currentRef.current[i] || 0;
+      const next = cur + (target - cur) * k;
+      const settled = Math.abs(target - next) < 0.0015;
+      const value = settled ? target : next;
+      currentRef.current[i] = value;
+      el.style.setProperty('--effect', value.toFixed(4));
+      if (!settled) moving = true;
+    }
+
+    rafRef.current = moving ? requestAnimationFrame(runFrame) : null;
+  }, []);
+
+  const startLoop = useCallback(() => {
+    if (rafRef.current != null) return;
+    lastRef.current = performance.now();
+    rafRef.current = requestAnimationFrame(runFrame);
+  }, [runFrame]);
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLUListElement>) => {
+      const list = listRef.current;
+      if (!list) return;
+      const rect = list.getBoundingClientRect();
+      const pointerY = e.clientY - rect.top;
+      const ease = FALLOFF_CURVES[falloff] ?? FALLOFF_CURVES.linear;
+      const items = itemRefs.current;
+      for (let i = 0; i < items.length; i++) {
+        const el = items[i];
+        if (!el) continue;
+        const center = el.offsetTop + el.offsetHeight / 2;
+        const distance = Math.abs(pointerY - center);
+        targetsRef.current[i] = ease(Math.max(0, 1 - distance / proximityRadius));
+      }
+      startLoop();
+    },
+    [falloff, proximityRadius, startLoop]
+  );
+
+  const handlePointerLeave = useCallback(() => {
+    targetsRef.current = targetsRef.current.map(() => 0);
+    startLoop();
+  }, [startLoop]);
+
+  const handleClick = useCallback(
+    (index: number, label: string) => {
+      setActiveIndex(index);
+      onItemClick?.(index, label);
+    },
+    [onItemClick]
+  );
+
+  useEffect(() => {
+    startLoop();
+  }, [activeIndex, startLoop]);
+
+  useEffect(
+    () => () => {
+      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+    },
+    []
+  );
+
+  const tickClass = showMarker
+    ? `after:absolute after:left-[calc(-1*var(--marker-length)-var(--marker-gap))] after:top-[calc(100%+var(--item-gap)/2)] after:h-px after:opacity-50 after:content-[''] last:after:content-none after:[background-color:var(--marker-color)] after:[width:calc(var(--marker-length)*var(--tick-scale))] ${
+        scaleTick
+          ? "after:origin-left after:[transform:translateY(-50%)_scaleX(calc(0.7+var(--effect,0)*0.6))]"
+          : 'after:-translate-y-1/2'
+      }`
+    : '';
+
+  return (
+    <nav
+      className={`relative flex justify-start${showMarker ? ' [padding-left:calc(var(--marker-length)+var(--marker-gap))]' : ''}${className ? ` ${className}` : ''}`}
+      style={
+        {
+          '--accent-color': accentColor,
+          '--text-color': textColor,
+          '--marker-color': markerColor,
+          '--marker-length': `${markerLength}px`,
+          '--marker-gap': `${markerGap}px`,
+          '--tick-scale': tickScale,
+          '--max-shift': `${maxShift}px`,
+          '--item-gap': `${itemGap}px`,
+          '--font-size': `${fontSize}rem`,
+          '--smoothing': `${smoothing}ms`
+        } as CSSProperties
+      }
+    >
+      <ul
+        ref={listRef}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
+        className="m-0 flex list-none flex-col py-4 [gap:var(--item-gap)]"
+      >
+        {items.map((label, index) => (
+          <li
+            key={`${label}-${index}`}
+            ref={el => {
+              itemRefs.current[index] = el;
+            }}
+            aria-current={activeIndex === index ? 'true' : undefined}
+            onClick={() => handleClick(index, label)}
+            className={`relative cursor-pointer before:absolute before:-inset-x-12 before:-inset-y-[6px] before:content-[''] ${tickClass}`}
+          >
+            {showMarker && (
+              <span
+                aria-hidden="true"
+                className="absolute left-[calc(-1*var(--marker-length)-var(--marker-gap))] top-1/2 h-px w-[length:var(--marker-length)] origin-left [background-color:color-mix(in_srgb,var(--accent-color)_calc(var(--effect,0)*100%),var(--marker-color))] [transform:translateY(-50%)_scaleX(calc(0.7+var(--effect,0)*0.5))]"
+              />
+            )}
+            <span className="relative inline-flex items-baseline leading-[1.2] [color:color-mix(in_srgb,var(--accent-color)_calc(var(--effect,0)*100%),var(--text-color))] [font-size:var(--font-size)] [transform:translateX(calc(var(--effect,0)*var(--max-shift)))]">
+              {showIndex && (
+                <span className="mr-[0.6rem] font-mono text-[0.85em] [opacity:calc(0.55+var(--effect,0)*0.45)]">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+              )}
+              <span>{label}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+};
+
+export default LineSidebar;
+
+```
+
+### Integration Instructions
+1. Install any listed dependencies.
+2. Copy the component source into the appropriate directory in the project.
+3. Import and render the component using the usage example above as a starting point.
+4. Adjust props as needed for the specific use case — refer to the props table for all available options.
+
+}
+---
+$TESTIMONIALS
+{
+You are given a task to integrate an existing React component in the codebase
+
+The codebase should support:
+- shadcn project structure  
+- Tailwind CSS
+- Typescript
+
+If it doesn't, provide instructions on how to setup project via shadcn CLI, install Tailwind or Typescript.
+
+Determine the default path for components and styles. 
+If default path for components is not /components/ui, provide instructions on why it's important to create this folder
+Copy-paste this component to /components/ui folder:
+```tsx
+stagger-testimonials.tsx
+"use client"
+
+import React, { useState, useEffect } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+const SQRT_5000 = Math.sqrt(5000);
+
+const testimonials = [
+  {
+    tempId: 0,
+    testimonial: "My favorite solution in the market. We work 5x faster with COMPANY.",
+    by: "Alex, CEO at TechCorp",
+    imgSrc: "https://i.pravatar.cc/150?img=1"
+  },
+  {
+    tempId: 1,
+    testimonial: "I'm confident my data is safe with COMPANY. I can't say that about other providers.",
+    by: "Dan, CTO at SecureNet",
+    imgSrc: "https://i.pravatar.cc/150?img=2"
+  },
+  {
+    tempId: 2,
+    testimonial: "I know it's cliche, but we were lost before we found COMPANY. Can't thank you guys enough!",
+    by: "Stephanie, COO at InnovateCo",
+    imgSrc: "https://i.pravatar.cc/150?img=3"
+  },
+  {
+    tempId: 3,
+    testimonial: "COMPANY's products make planning for the future seamless. Can't recommend them enough!",
+    by: "Marie, CFO at FuturePlanning",
+    imgSrc: "https://i.pravatar.cc/150?img=4"
+  },
+  {
+    tempId: 4,
+    testimonial: "If I could give 11 stars, I'd give 12.",
+    by: "Andre, Head of Design at CreativeSolutions",
+    imgSrc: "https://i.pravatar.cc/150?img=5"
+  },
+  {
+    tempId: 5,
+    testimonial: "SO SO SO HAPPY WE FOUND YOU GUYS!!!! I'd bet you've saved me 100 hours so far.",
+    by: "Jeremy, Product Manager at TimeWise",
+    imgSrc: "https://i.pravatar.cc/150?img=6"
+  },
+  {
+    tempId: 6,
+    testimonial: "Took some convincing, but now that we're on COMPANY, we're never going back.",
+    by: "Pam, Marketing Director at BrandBuilders",
+    imgSrc: "https://i.pravatar.cc/150?img=7"
+  },
+  {
+    tempId: 7,
+    testimonial: "I would be lost without COMPANY's in-depth analytics. The ROI is EASILY 100X for us.",
+    by: "Daniel, Data Scientist at AnalyticsPro",
+    imgSrc: "https://i.pravatar.cc/150?img=8"
+  },
+  {
+    tempId: 8,
+    testimonial: "It's just the best. Period.",
+    by: "Fernando, UX Designer at UserFirst",
+    imgSrc: "https://i.pravatar.cc/150?img=9"
+  },
+  {
+    tempId: 9,
+    testimonial: "I switched 5 years ago and never looked back.",
+    by: "Andy, DevOps Engineer at CloudMasters",
+    imgSrc: "https://i.pravatar.cc/150?img=10"
+  },
+  {
+    tempId: 10,
+    testimonial: "I've been searching for a solution like COMPANY for YEARS. So glad I finally found one!",
+    by: "Pete, Sales Director at RevenueRockets",
+    imgSrc: "https://i.pravatar.cc/150?img=11"
+  },
+  {
+    tempId: 11,
+    testimonial: "It's so simple and intuitive, we got the team up to speed in 10 minutes.",
+    by: "Marina, HR Manager at TalentForge",
+    imgSrc: "https://i.pravatar.cc/150?img=12"
+  },
+  {
+    tempId: 12,
+    testimonial: "COMPANY's customer support is unparalleled. They're always there when we need them.",
+    by: "Olivia, Customer Success Manager at ClientCare",
+    imgSrc: "https://i.pravatar.cc/150?img=13"
+  },
+  {
+    tempId: 13,
+    testimonial: "The efficiency gains we've seen since implementing COMPANY are off the charts!",
+    by: "Raj, Operations Manager at StreamlineSolutions",
+    imgSrc: "https://i.pravatar.cc/150?img=14"
+  },
+  {
+    tempId: 14,
+    testimonial: "COMPANY has revolutionized how we handle our workflow. It's a game-changer!",
+    by: "Lila, Workflow Specialist at ProcessPro",
+    imgSrc: "https://i.pravatar.cc/150?img=15"
+  },
+  {
+    tempId: 15,
+    testimonial: "The scalability of COMPANY's solution is impressive. It grows with our business seamlessly.",
+    by: "Trevor, Scaling Officer at GrowthGurus",
+    imgSrc: "https://i.pravatar.cc/150?img=16"
+  },
+  {
+    tempId: 16,
+    testimonial: "I appreciate how COMPANY continually innovates. They're always one step ahead.",
+    by: "Naomi, Innovation Lead at FutureTech",
+    imgSrc: "https://i.pravatar.cc/150?img=17"
+  },
+  {
+    tempId: 17,
+    testimonial: "The ROI we've seen with COMPANY is incredible. It's paid for itself many times over.",
+    by: "Victor, Finance Analyst at ProfitPeak",
+    imgSrc: "https://i.pravatar.cc/150?img=18"
+  },
+  {
+    tempId: 18,
+    testimonial: "COMPANY's platform is so robust, yet easy to use. It's the perfect balance.",
+    by: "Yuki, Tech Lead at BalancedTech",
+    imgSrc: "https://i.pravatar.cc/150?img=19"
+  },
+  {
+    tempId: 19,
+    testimonial: "We've tried many solutions, but COMPANY stands out in terms of reliability and performance.",
+    by: "Zoe, Performance Manager at ReliableSystems",
+    imgSrc: "https://i.pravatar.cc/150?img=20"
+  }
+];
+
+interface TestimonialCardProps {
+  position: number;
+  testimonial: typeof testimonials[0];
+  handleMove: (steps: number) => void;
+  cardSize: number;
+}
+
+const TestimonialCard: React.FC<TestimonialCardProps> = ({ 
+  position, 
+  testimonial, 
+  handleMove, 
+  cardSize 
+}) => {
+  const isCenter = position === 0;
+
+  return (
+    <div
+      onClick={() => handleMove(position)}
+      className={cn(
+        "absolute left-1/2 top-1/2 cursor-pointer border-2 p-8 transition-all duration-500 ease-in-out",
+        isCenter 
+          ? "z-10 bg-primary text-primary-foreground border-primary" 
+          : "z-0 bg-card text-card-foreground border-border hover:border-primary/50"
+      )}
+      style={{
+        width: cardSize,
+        height: cardSize,
+        clipPath: `polygon(50px 0%, calc(100% - 50px) 0%, 100% 50px, 100% 100%, calc(100% - 50px) 100%, 50px 100%, 0 100%, 0 0)`,
+        transform: `
+          translate(-50%, -50%) 
+          translateX(${(cardSize / 1.5) * position}px)
+          translateY(${isCenter ? -65 : position % 2 ? 15 : -15}px)
+          rotate(${isCenter ? 0 : position % 2 ? 2.5 : -2.5}deg)
+        `,
+        boxShadow: isCenter ? "0px 8px 0px 4px hsl(var(--border))" : "0px 0px 0px 0px transparent"
+      }}
+    >
+      <span
+        className="absolute block origin-top-right rotate-45 bg-border"
+        style={{
+          right: -2,
+          top: 48,
+          width: SQRT_5000,
+          height: 2
+        }}
+      />
+      <img
+        src={testimonial.imgSrc}
+        alt={`${testimonial.by.split(',')[0]}`}
+        className="mb-4 h-14 w-12 bg-muted object-cover object-top"
+        style={{
+          boxShadow: "3px 3px 0px hsl(var(--background))"
+        }}
+      />
+      <h3 className={cn(
+        "text-base sm:text-xl font-medium",
+        isCenter ? "text-primary-foreground" : "text-foreground"
+      )}>
+        "{testimonial.testimonial}"
+      </h3>
+      <p className={cn(
+        "absolute bottom-8 left-8 right-8 mt-2 text-sm italic",
+        isCenter ? "text-primary-foreground/80" : "text-muted-foreground"
+      )}>
+        - {testimonial.by}
+      </p>
+    </div>
+  );
+};
+
+export const StaggerTestimonials: React.FC = () => {
+  const [cardSize, setCardSize] = useState(365);
+  const [testimonialsList, setTestimonialsList] = useState(testimonials);
+
+  const handleMove = (steps: number) => {
+    const newList = [...testimonialsList];
+    if (steps > 0) {
+      for (let i = steps; i > 0; i--) {
+        const item = newList.shift();
+        if (!item) return;
+        newList.push({ ...item, tempId: Math.random() });
+      }
+    } else {
+      for (let i = steps; i < 0; i++) {
+        const item = newList.pop();
+        if (!item) return;
+        newList.unshift({ ...item, tempId: Math.random() });
+      }
+    }
+    setTestimonialsList(newList);
+  };
+
+  useEffect(() => {
+    const updateSize = () => {
+      const { matches } = window.matchMedia("(min-width: 640px)");
+      setCardSize(matches ? 365 : 290);
+    };
+
+    updateSize();
+    window.addEventListener("resize", updateSize);
+    return () => window.removeEventListener("resize", updateSize);
+  }, []);
+
+  return (
+    <div
+      className="relative w-full overflow-hidden bg-muted/30"
+      style={{ height: 600 }}
+    >
+      {testimonialsList.map((testimonial, index) => {
+        const position = testimonialsList.length % 2
+          ? index - (testimonialsList.length + 1) / 2
+          : index - testimonialsList.length / 2;
+        return (
+          <TestimonialCard
+            key={testimonial.tempId}
+            testimonial={testimonial}
+            handleMove={handleMove}
+            position={position}
+            cardSize={cardSize}
+          />
+        );
+      })}
+      <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2">
+        <button
+          onClick={() => handleMove(-1)}
+          className={cn(
+            "flex h-14 w-14 items-center justify-center text-2xl transition-colors",
+            "bg-background border-2 border-border hover:bg-primary hover:text-primary-foreground",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          )}
+          aria-label="Previous testimonial"
+        >
+          <ChevronLeft />
+        </button>
+        <button
+          onClick={() => handleMove(1)}
+          className={cn(
+            "flex h-14 w-14 items-center justify-center text-2xl transition-colors",
+            "bg-background border-2 border-border hover:bg-primary hover:text-primary-foreground",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          )}
+          aria-label="Next testimonial"
+        >
+          <ChevronRight />
+        </button>
+      </div>
+    </div>
+  );
+};
+
+demo.tsx
+import { StaggerTestimonials } from "@/components/ui/stagger-testimonials";
+
+const DemoOne = () => {
+  return (
+    <div className="flex w-full h-screen justify-center items-center">
+      <StaggerTestimonials />
+    </div>
+  );
+};
+
+export { DemoOne };
+
+```
+
+Install NPM dependencies:
+```bash
+lucide-react
+```
+
+Implementation Guidelines
+ 1. Analyze the component structure and identify all required dependencies
+ 2. Review the component's argumens and state
+ 3. Identify any required context providers or hooks and install them
+ 4. Questions to Ask
+ - What data/props will be passed to this component?
+ - Are there any specific state management requirements?
+ - Are there any required assets (images, icons, etc.)?
+ - What is the expected responsive behavior?
+ - What is the best place to use this component in the app?
+
+Steps to integrate
+ 0. Copy paste all the code above in the correct directories
+ 1. Install external dependencies
+ 2. Fill image assets with Unsplash stock images you know exist
+ 3. Use lucide-react icons for svgs or logos if component requires them
+
+}
+---
+$LOGO LOOP 
+{
+## Integrate the <LogoLoop /> component from React Bits
+
+You are helping integrate an open-source React component into an existing application.
+
+### Component: LogoLoop
+### Variant: TypeScript + Tailwind
+
+
+---
+
+### Usage Example
+```jsx
+import LogoLoop from './LogoLoop';
+import { SiReact, SiNextdotjs, SiTypescript, SiTailwindcss } from 'react-icons/si';
+
+const techLogos = [
+  { node: <SiReact />, title: "React", href: "https://react.dev" },
+  { node: <SiNextdotjs />, title: "Next.js", href: "https://nextjs.org" },
+  { node: <SiTypescript />, title: "TypeScript", href: "https://www.typescriptlang.org" },
+  { node: <SiTailwindcss />, title: "Tailwind CSS", href: "https://tailwindcss.com" },
+];
+
+// Alternative with image sources
+const imageLogos = [
+  { src: "/logos/company1.png", alt: "Company 1", href: "https://company1.com" },
+  { src: "/logos/company2.png", alt: "Company 2", href: "https://company2.com" },
+  { src: "/logos/company3.png", alt: "Company 3", href: "https://company3.com" },
+];
+
+function App() {
+  return (
+    <div style={{ height: '200px', position: 'relative', overflow: 'hidden'}}>
+      {/* Basic horizontal loop */}
+      <LogoLoop
+        logos={techLogos}
+        speed={120}
+        direction="left"
+        logoHeight={48}
+        gap={40}
+        hoverSpeed={0}
+        scaleOnHover
+        fadeOut
+        fadeOutColor="#ffffff"
+        ariaLabel="Technology partners"
+      />
+      
+      {/* Vertical loop with deceleration on hover */}
+      <LogoLoop
+        logos={techLogos}
+        speed={80}
+        direction="up"
+        logoHeight={48}
+        gap={40}
+        hoverSpeed={20}
+        fadeOut
+      />
+    </div>
+  );
+}
+```
+
+### Props
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| logos | LogoItem[] | required | Array of logo items to display. Each item can be either a React node or an image src. |
+| speed | number | 120 | Animation speed in pixels per second. Positive values move based on direction, negative values reverse direction. |
+| direction | 'left' | 'right' | 'up' | 'down' | 'left' | Direction of the logo animation loop. Supports horizontal (left/right) and vertical (up/down) scrolling. |
+| width | number | string | '100%' | Width of the logo loop container. |
+| logoHeight | number | 28 | Height of the logos in pixels. |
+| gap | number | 32 | Gap between logos in pixels. |
+| hoverSpeed | number | undefined | 0 | Speed when hovering over the component. Set to 0 to pause, or a lower value for deceleration effect. |
+| fadeOut | boolean | false | Whether to apply fade-out effect at the edges of the container. |
+| fadeOutColor | string | undefined | Color used for the fade-out effect. Only applies when fadeOut is true. |
+| scaleOnHover | boolean | false | Whether to scale logos on hover. |
+| renderItem | (item: LogoItem, key: React.Key) => React.ReactNode | undefined | Custom render function for each logo item. Allows full control over item rendering for animations, tooltips, etc. |
+| ariaLabel | string | 'Partner logos' | Accessibility label for the logo loop component. |
+| className | string | undefined | Additional CSS class names to apply to the root element. |
+| style | React.CSSProperties | undefined | Inline styles to apply to the root element. |
+
+### Full Component Source
+```tsx
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+export type LogoItem =
+  | {
+      node: React.ReactNode;
+      href?: string;
+      title?: string;
+      ariaLabel?: string;
+    }
+  | {
+      src: string;
+      alt?: string;
+      href?: string;
+      title?: string;
+      srcSet?: string;
+      sizes?: string;
+      width?: number;
+      height?: number;
+    };
+
+export interface LogoLoopProps {
+  logos: LogoItem[];
+  speed?: number;
+  direction?: 'left' | 'right' | 'up' | 'down';
+  width?: number | string;
+  logoHeight?: number;
+  gap?: number;
+  pauseOnHover?: boolean;
+  hoverSpeed?: number;
+  fadeOut?: boolean;
+  fadeOutColor?: string;
+  scaleOnHover?: boolean;
+  renderItem?: (item: LogoItem, key: React.Key) => React.ReactNode;
+  ariaLabel?: string;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+const ANIMATION_CONFIG = {
+  SMOOTH_TAU: 0.25,
+  MIN_COPIES: 2,
+  COPY_HEADROOM: 2
+} as const;
+
+const toCssLength = (value?: number | string): string | undefined =>
+  typeof value === 'number' ? `${value}px` : (value ?? undefined);
+
+const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
+
+const useResizeObserver = (
+  callback: () => void,
+  elements: Array<React.RefObject<Element | null>>,
+  dependencies: React.DependencyList
+) => {
+  useEffect(() => {
+    if (!window.ResizeObserver) {
+      const handleResize = () => callback();
+      window.addEventListener('resize', handleResize);
+      callback();
+      return () => window.removeEventListener('resize', handleResize);
+    }
+
+    const observers = elements.map(ref => {
+      if (!ref.current) return null;
+      const observer = new ResizeObserver(callback);
+      observer.observe(ref.current);
+      return observer;
+    });
+
+    callback();
+
+    return () => {
+      observers.forEach(observer => observer?.disconnect());
+    };
+  }, dependencies);
+};
+
+const useImageLoader = (
+  seqRef: React.RefObject<HTMLUListElement | null>,
+  onLoad: () => void,
+  dependencies: React.DependencyList
+) => {
+  useEffect(() => {
+    const images = seqRef.current?.querySelectorAll('img') ?? [];
+
+    if (images.length === 0) {
+      onLoad();
+      return;
+    }
+
+    let remainingImages = images.length;
+    const handleImageLoad = () => {
+      remainingImages -= 1;
+      if (remainingImages === 0) {
+        onLoad();
+      }
+    };
+
+    images.forEach(img => {
+      const htmlImg = img as HTMLImageElement;
+      if (htmlImg.complete) {
+        handleImageLoad();
+      } else {
+        htmlImg.addEventListener('load', handleImageLoad, { once: true });
+        htmlImg.addEventListener('error', handleImageLoad, { once: true });
+      }
+    });
+
+    return () => {
+      images.forEach(img => {
+        img.removeEventListener('load', handleImageLoad);
+        img.removeEventListener('error', handleImageLoad);
+      });
+    };
+  }, dependencies);
+};
+
+const useAnimationLoop = (
+  trackRef: React.RefObject<HTMLDivElement | null>,
+  targetVelocity: number,
+  seqWidth: number,
+  seqHeight: number,
+  isHovered: boolean,
+  hoverSpeed: number | undefined,
+  isVertical: boolean
+) => {
+  const rafRef = useRef<number | null>(null);
+  const lastTimestampRef = useRef<number | null>(null);
+  const offsetRef = useRef(0);
+  const velocityRef = useRef(0);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const seqSize = isVertical ? seqHeight : seqWidth;
+
+    if (seqSize > 0) {
+      offsetRef.current = ((offsetRef.current % seqSize) + seqSize) % seqSize;
+      const transformValue = isVertical
+        ? `translate3d(0, ${-offsetRef.current}px, 0)`
+        : `translate3d(${-offsetRef.current}px, 0, 0)`;
+      track.style.transform = transformValue;
+    }
+
+    if (prefersReduced) {
+      track.style.transform = isVertical ? 'translate3d(0, 0, 0)' : 'translate3d(0, 0, 0)';
+      return () => {
+        lastTimestampRef.current = null;
+      };
+    }
+
+    const animate = (timestamp: number) => {
+      if (lastTimestampRef.current === null) {
+        lastTimestampRef.current = timestamp;
+      }
+
+      const deltaTime = Math.max(0, timestamp - lastTimestampRef.current) / 1000;
+      lastTimestampRef.current = timestamp;
+
+      const target = isHovered && hoverSpeed !== undefined ? hoverSpeed : targetVelocity;
+
+      const easingFactor = 1 - Math.exp(-deltaTime / ANIMATION_CONFIG.SMOOTH_TAU);
+      velocityRef.current += (target - velocityRef.current) * easingFactor;
+
+      if (seqSize > 0) {
+        let nextOffset = offsetRef.current + velocityRef.current * deltaTime;
+        nextOffset = ((nextOffset % seqSize) + seqSize) % seqSize;
+        offsetRef.current = nextOffset;
+
+        const transformValue = isVertical
+          ? `translate3d(0, ${-offsetRef.current}px, 0)`
+          : `translate3d(${-offsetRef.current}px, 0, 0)`;
+        track.style.transform = transformValue;
+      }
+
+      rafRef.current = requestAnimationFrame(animate);
+    };
+
+    rafRef.current = requestAnimationFrame(animate);
+
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      lastTimestampRef.current = null;
+    };
+  }, [targetVelocity, seqWidth, seqHeight, isHovered, hoverSpeed, isVertical]);
+};
+
+export const LogoLoop = React.memo<LogoLoopProps>(
+  ({
+    logos,
+    speed = 120,
+    direction = 'left',
+    width = '100%',
+    logoHeight = 28,
+    gap = 32,
+    pauseOnHover,
+    hoverSpeed,
+    fadeOut = false,
+    fadeOutColor,
+    scaleOnHover = false,
+    renderItem,
+    ariaLabel = 'Partner logos',
+    className,
+    style
+  }) => {
+    const containerRef = useRef<HTMLDivElement>(null);
+    const trackRef = useRef<HTMLDivElement>(null);
+    const seqRef = useRef<HTMLUListElement>(null);
+
+    const [seqWidth, setSeqWidth] = useState<number>(0);
+    const [seqHeight, setSeqHeight] = useState<number>(0);
+    const [copyCount, setCopyCount] = useState<number>(ANIMATION_CONFIG.MIN_COPIES);
+    const [isHovered, setIsHovered] = useState<boolean>(false);
+
+    const effectiveHoverSpeed = useMemo(() => {
+      if (hoverSpeed !== undefined) return hoverSpeed;
+      if (pauseOnHover === true) return 0;
+      if (pauseOnHover === false) return undefined;
+      return 0;
+    }, [hoverSpeed, pauseOnHover]);
+
+    const isVertical = direction === 'up' || direction === 'down';
+
+    const targetVelocity = useMemo(() => {
+      const magnitude = Math.abs(speed);
+      let directionMultiplier: number;
+      if (isVertical) {
+        directionMultiplier = direction === 'up' ? 1 : -1;
+      } else {
+        directionMultiplier = direction === 'left' ? 1 : -1;
+      }
+      const speedMultiplier = speed < 0 ? -1 : 1;
+      return magnitude * directionMultiplier * speedMultiplier;
+    }, [speed, direction, isVertical]);
+
+    const updateDimensions = useCallback(() => {
+      const containerWidth = containerRef.current?.clientWidth ?? 0;
+      const sequenceRect = seqRef.current?.getBoundingClientRect?.();
+      const sequenceWidth = sequenceRect?.width ?? 0;
+      const sequenceHeight = sequenceRect?.height ?? 0;
+      if (isVertical) {
+        const parentHeight = containerRef.current?.parentElement?.clientHeight ?? 0;
+        if (containerRef.current && parentHeight > 0) {
+          const targetHeight = Math.ceil(parentHeight);
+          if (containerRef.current.style.height !== `${targetHeight}px`)
+            containerRef.current.style.height = `${targetHeight}px`;
+        }
+        if (sequenceHeight > 0) {
+          setSeqHeight(Math.ceil(sequenceHeight));
+          const viewport = containerRef.current?.clientHeight ?? parentHeight ?? sequenceHeight;
+          const copiesNeeded = Math.ceil(viewport / sequenceHeight) + ANIMATION_CONFIG.COPY_HEADROOM;
+          setCopyCount(Math.max(ANIMATION_CONFIG.MIN_COPIES, copiesNeeded));
+        }
+      } else if (sequenceWidth > 0) {
+        setSeqWidth(Math.ceil(sequenceWidth));
+        const copiesNeeded = Math.ceil(containerWidth / sequenceWidth) + ANIMATION_CONFIG.COPY_HEADROOM;
+        setCopyCount(Math.max(ANIMATION_CONFIG.MIN_COPIES, copiesNeeded));
+      }
+    }, [isVertical]);
+
+    useResizeObserver(updateDimensions, [containerRef, seqRef], [logos, gap, logoHeight, isVertical]);
+
+    useImageLoader(seqRef, updateDimensions, [logos, gap, logoHeight, isVertical]);
+
+    useAnimationLoop(trackRef, targetVelocity, seqWidth, seqHeight, isHovered, effectiveHoverSpeed, isVertical);
+
+    const cssVariables = useMemo(
+      () =>
+        ({
+          '--logoloop-gap': `${gap}px`,
+          '--logoloop-logoHeight': `${logoHeight}px`,
+          ...(fadeOutColor && { '--logoloop-fadeColor': fadeOutColor })
+        }) as React.CSSProperties,
+      [gap, logoHeight, fadeOutColor]
+    );
+
+    const rootClasses = useMemo(
+      () =>
+        cx(
+          'relative group',
+          isVertical ? 'overflow-hidden h-full inline-block' : 'overflow-x-hidden',
+          '[--logoloop-gap:32px]',
+          '[--logoloop-logoHeight:28px]',
+          '[--logoloop-fadeColorAuto:#ffffff]',
+          'dark:[--logoloop-fadeColorAuto:#0b0b0b]',
+          scaleOnHover && 'py-[calc(var(--logoloop-logoHeight)*0.1)]',
+          className
+        ),
+      [isVertical, scaleOnHover, className]
+    );
+
+    const handleMouseEnter = useCallback(() => {
+      if (effectiveHoverSpeed !== undefined) setIsHovered(true);
+    }, [effectiveHoverSpeed]);
+    const handleMouseLeave = useCallback(() => {
+      if (effectiveHoverSpeed !== undefined) setIsHovered(false);
+    }, [effectiveHoverSpeed]);
+
+    const renderLogoItem = useCallback(
+      (item: LogoItem, key: React.Key) => {
+        if (renderItem) {
+          return (
+            <li
+              className={cx(
+                'flex-none text-[length:var(--logoloop-logoHeight)] leading-[1]',
+                isVertical ? 'mb-[var(--logoloop-gap)]' : 'mr-[var(--logoloop-gap)]',
+                scaleOnHover && 'overflow-visible group/item'
+              )}
+              key={key}
+              role="listitem"
+            >
+              {renderItem(item, key)}
+            </li>
+          );
+        }
+
+        const isNodeItem = 'node' in item;
+
+        const content = isNodeItem ? (
+          <span
+            className={cx(
+              'inline-flex items-center',
+              'motion-reduce:transition-none',
+              scaleOnHover &&
+                'transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] group-hover/item:scale-120'
+            )}
+            aria-hidden={!!(item as any).href && !(item as any).ariaLabel}
+          >
+            {(item as any).node}
+          </span>
+        ) : (
+          <img
+            className={cx(
+              'h-[var(--logoloop-logoHeight)] w-auto block object-contain',
+              '[-webkit-user-drag:none] pointer-events-none',
+              '[image-rendering:-webkit-optimize-contrast]',
+              'motion-reduce:transition-none',
+              scaleOnHover &&
+                'transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] group-hover/item:scale-120'
+            )}
+            src={(item as any).src}
+            srcSet={(item as any).srcSet}
+            sizes={(item as any).sizes}
+            width={(item as any).width}
+            height={(item as any).height}
+            alt={(item as any).alt ?? ''}
+            title={(item as any).title}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+          />
+        );
+
+        const itemAriaLabel = isNodeItem
+          ? ((item as any).ariaLabel ?? (item as any).title)
+          : ((item as any).alt ?? (item as any).title);
+
+        const inner = (item as any).href ? (
+          <a
+            className={cx(
+              'inline-flex items-center no-underline rounded',
+              'transition-opacity duration-200 ease-linear',
+              'hover:opacity-80',
+              'focus-visible:outline focus-visible:outline-current focus-visible:outline-offset-2'
+            )}
+            href={(item as any).href}
+            aria-label={itemAriaLabel || 'logo link'}
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            {content}
+          </a>
+        ) : (
+          content
+        );
+
+        return (
+          <li
+            className={cx(
+              'flex-none text-[length:var(--logoloop-logoHeight)] leading-[1]',
+              isVertical ? 'mb-[var(--logoloop-gap)]' : 'mr-[var(--logoloop-gap)]',
+              scaleOnHover && 'overflow-visible group/item'
+            )}
+            key={key}
+            role="listitem"
+          >
+            {inner}
+          </li>
+        );
+      },
+      [isVertical, scaleOnHover, renderItem]
+    );
+
+    const logoLists = useMemo(
+      () =>
+        Array.from({ length: copyCount }, (_, copyIndex) => (
+          <ul
+            className={cx('flex items-center', isVertical && 'flex-col')}
+            key={`copy-${copyIndex}`}
+            role="list"
+            aria-hidden={copyIndex > 0}
+            ref={copyIndex === 0 ? seqRef : undefined}
+          >
+            {logos.map((item, itemIndex) => renderLogoItem(item, `${copyIndex}-${itemIndex}`))}
+          </ul>
+        )),
+      [copyCount, logos, renderLogoItem, isVertical]
+    );
+
+    const containerStyle = useMemo(
+      (): React.CSSProperties => ({
+        width: isVertical
+          ? toCssLength(width) === '100%'
+            ? undefined
+            : toCssLength(width)
+          : (toCssLength(width) ?? '100%'),
+        ...cssVariables,
+        ...style
+      }),
+      [width, cssVariables, style, isVertical]
+    );
+
+    return (
+      <div ref={containerRef} className={rootClasses} style={containerStyle} role="region" aria-label={ariaLabel}>
+        {fadeOut && (
+          <>
+            {isVertical ? (
+              <>
+                <div
+                  aria-hidden
+                  className={cx(
+                    'pointer-events-none absolute inset-x-0 top-0 z-10',
+                    'h-[clamp(24px,8%,120px)]',
+                    'bg-[linear-gradient(to_bottom,var(--logoloop-fadeColor,var(--logoloop-fadeColorAuto))_0%,rgba(0,0,0,0)_100%)]'
+                  )}
+                />
+                <div
+                  aria-hidden
+                  className={cx(
+                    'pointer-events-none absolute inset-x-0 bottom-0 z-10',
+                    'h-[clamp(24px,8%,120px)]',
+                    'bg-[linear-gradient(to_top,var(--logoloop-fadeColor,var(--logoloop-fadeColorAuto))_0%,rgba(0,0,0,0)_100%)]'
+                  )}
+                />
+              </>
+            ) : (
+              <>
+                <div
+                  aria-hidden
+                  className={cx(
+                    'pointer-events-none absolute inset-y-0 left-0 z-10',
+                    'w-[clamp(24px,8%,120px)]',
+                    'bg-[linear-gradient(to_right,var(--logoloop-fadeColor,var(--logoloop-fadeColorAuto))_0%,rgba(0,0,0,0)_100%)]'
+                  )}
+                />
+                <div
+                  aria-hidden
+                  className={cx(
+                    'pointer-events-none absolute inset-y-0 right-0 z-10',
+                    'w-[clamp(24px,8%,120px)]',
+                    'bg-[linear-gradient(to_left,var(--logoloop-fadeColor,var(--logoloop-fadeColorAuto))_0%,rgba(0,0,0,0)_100%)]'
+                  )}
+                />
+              </>
+            )}
+          </>
+        )}
+
+        <div
+          className={cx(
+            'flex will-change-transform select-none relative z-0',
+            'motion-reduce:transform-none',
+            isVertical ? 'flex-col h-max w-full' : 'flex-row w-max'
+          )}
+          ref={trackRef}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+        >
+          {logoLists}
+        </div>
+      </div>
+    );
+  }
+);
+
+LogoLoop.displayName = 'LogoLoop';
+
+export default LogoLoop;
+
+```
+
+### Integration Instructions
+1. Install any listed dependencies.
+2. Copy the component source into the appropriate directory in the project.
+3. Import and render the component using the usage example above as a starting point.
+4. Adjust props as needed for the specific use case — refer to the props table for all available options.
+
+}
+---
+$SCROLL REVEAL 
+{
+## Integrate the <ScrollReveal /> component from React Bits
+
+You are helping integrate an open-source React component into an existing application.
+
+### Component: ScrollReveal
+### Variant: TypeScript + Tailwind
+### Dependencies: gsap
+
+---
+
+### Usage Example
+```jsx
+import ScrollReveal from './ScrollReveal';
+
+<ScrollReveal
+  baseOpacity={0}
+  enableBlur={true}
+  baseRotation={0}
+  blurStrength={10}
+>
+  When does a man die? When he is hit by a bullet? No! When he suffers a disease?
+  No! When he ate a soup made out of a poisonous mushroom?
+  No! A man dies when he is forgotten!
+</ScrollReveal>
+```
+
+### Props
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| children | ReactNode | — | The text or elements to be animated. If a string is provided, it will be split into words. |
+| scrollContainerRef | React.RefObject | window | Optional ref for the scroll container. If provided, GSAP will use this container for scroll triggers; otherwise, it defaults to the window. |
+| enableBlur | boolean | true | Enables the blur animation effect on the words. |
+| baseOpacity | number | 0.1 | The initial opacity value for the words before the animation. |
+| baseRotation | number | 3 | The starting rotation (in degrees) for the container before it animates to 0. |
+| blurStrength | number | 4 | The strength of the blur effect (in pixels) applied at the start of the animation. |
+| containerClassName | string | "" | Additional CSS class(es) to apply to the container element. |
+| textClassName | string | "" | Additional CSS class(es) to apply to the text element. |
+| rotationEnd | string | "bottom bottom" | The scroll trigger end point for the container rotation animation. |
+| wordAnimationEnd | string | "bottom bottom" | The scroll trigger end point for the word opacity and blur animations. The animation will complete when the bottom of the text reaches the bottom of the container. |
+
+### Full Component Source
+```tsx
+import React, { useEffect, useRef, useMemo, ReactNode, RefObject } from 'react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
+
+interface ScrollRevealProps {
+  children: ReactNode;
+  scrollContainerRef?: RefObject<HTMLElement>;
+  enableBlur?: boolean;
+  baseOpacity?: number;
+  baseRotation?: number;
+  blurStrength?: number;
+  containerClassName?: string;
+  textClassName?: string;
+  rotationEnd?: string;
+  wordAnimationEnd?: string;
+}
+
+const ScrollReveal: React.FC<ScrollRevealProps> = ({
+  children,
+  scrollContainerRef,
+  enableBlur = true,
+  baseOpacity = 0.1,
+  baseRotation = 3,
+  blurStrength = 4,
+  containerClassName = '',
+  textClassName = '',
+  rotationEnd = 'bottom bottom',
+  wordAnimationEnd = 'bottom bottom'
+}) => {
+  const containerRef = useRef<HTMLHeadingElement>(null);
+
+  const splitText = useMemo(() => {
+    const text = typeof children === 'string' ? children : '';
+    return text.split(/(\s+)/).map((word, index) => {
+      if (word.match(/^\s+$/)) return word;
+      return (
+        <span className="inline-block word" key={index}>
+          {word}
+        </span>
+      );
+    });
+  }, [children]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const scroller = scrollContainerRef && scrollContainerRef.current ? scrollContainerRef.current : window;
+
+    gsap.fromTo(
+      el,
+      { transformOrigin: '0% 50%', rotate: baseRotation },
+      {
+        ease: 'none',
+        rotate: 0,
+        scrollTrigger: {
+          trigger: el,
+          scroller,
+          start: 'top bottom',
+          end: rotationEnd,
+          scrub: true
+        }
+      }
+    );
+
+    const wordElements = el.querySelectorAll<HTMLElement>('.word');
+
+    gsap.fromTo(
+      wordElements,
+      { opacity: baseOpacity, willChange: 'opacity' },
+      {
+        ease: 'none',
+        opacity: 1,
+        stagger: 0.05,
+        scrollTrigger: {
+          trigger: el,
+          scroller,
+          start: 'top bottom-=20%',
+          end: wordAnimationEnd,
+          scrub: true
+        }
+      }
+    );
+
+    if (enableBlur) {
+      gsap.fromTo(
+        wordElements,
+        { filter: `blur(${blurStrength}px)` },
+        {
+          ease: 'none',
+          filter: 'blur(0px)',
+          stagger: 0.05,
+          scrollTrigger: {
+            trigger: el,
+            scroller,
+            start: 'top bottom-=20%',
+            end: wordAnimationEnd,
+            scrub: true
+          }
+        }
+      );
+    }
+
+    return () => {
+      ScrollTrigger.getAll().forEach(trigger => trigger.kill());
+    };
+  }, [scrollContainerRef, enableBlur, baseRotation, baseOpacity, rotationEnd, wordAnimationEnd, blurStrength]);
+
+  return (
+    <h2 ref={containerRef} className={`my-5 ${containerClassName}`}>
+      <p className={`text-[clamp(1.6rem,4vw,3rem)] leading-[1.5] font-semibold ${textClassName}`}>{splitText}</p>
+    </h2>
+  );
+};
+
+export default ScrollReveal;
+
+```
+
+### Integration Instructions
+1. Install any listed dependencies.
+2. Copy the component source into the appropriate directory in the project.
+3. Import and render the component using the usage example above as a starting point.
+4. Adjust props as needed for the specific use case — refer to the props table for all available options.
+
+}
+---
+$OPTION WHEEL ( FOR SERVICES ) 
+{
+## Integrate the <OptionWheel /> component from React Bits
+
+You are helping integrate an open-source React component into an existing application.
+
+### Component: OptionWheel
+### Variant: TypeScript + Tailwind
+
+
+---
+
+### Usage Example
+```jsx
+import OptionWheel from './OptionWheel';
+
+<OptionWheel
+  items={['Ambient', 'House', 'Techno', 'Jazz', 'Lo-Fi', 'Synthwave']}
+  defaultSelected={2}
+  textColor="#a6a6a6"
+  activeColor="#ffffff"
+  side="left"
+  fontSize={3}
+  spacing={2.5}
+  curve={1}
+  tilt={6}
+  blur={2}
+  fade={0.25}
+  smoothing={200}
+  inset={80}
+  loop={false}
+  draggable
+  soundUrl="/sounds/click-soft.mp3"
+  soundVolume={0.5}
+  onChange={(index, item) => console.log(index, item)}
+/>
+```
+
+### Props
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| items | string[] | [...] | Labels rendered as the wheel options. |
+| defaultSelected | number | 3 | Index of the option selected on mount. |
+| onChange | (index, item) => void | - | Called whenever the wheel settles on a new option. |
+| textColor | string | "#a6a6a6" | Resting color of the option labels. |
+| activeColor | string | "#ffffff" | Color an option blends toward as it reaches the middle of the wheel. |
+| side | "left" | "right" | "left" | Edge of the container the wheel curves around. |
+| fontSize | number | 3 | Font size of the option labels in rem. |
+| spacing | number | 1.4 | Vertical distance between options as a multiple of the font size. |
+| curve | number | 1 | Depth of the circular curve; 0 flattens the wheel into a straight list. |
+| tilt | number | 6 | Angle in degrees between neighboring options; higher values curl the wheel tighter. |
+| blur | number | 2 | Blur in pixels added per step away from the middle. |
+| fade | number | 0.25 | Opacity lost per step away from the middle. |
+| minOpacity | number | 0.05 | Opacity floor for the furthest options. |
+| smoothing | number | 200 | Easing time constant in milliseconds; higher values feel heavier. |
+| inset | number | 80 | Padding in pixels between the anchored edge and the centered option. |
+| loop | boolean | false | Wrap around infinitely instead of stopping at the first and last option. |
+| draggable | boolean | true | Allow dragging the wheel with a pointer, in addition to scroll and arrow keys. |
+| soundUrl | string | "" | URL of a short tick sound played when the selection changes; empty disables it. |
+| soundVolume | number | 0.5 | Playback volume of the tick sound. |
+| className | string | "" | Additional CSS classes for the outer wrapper. |
+
+### Full Component Source
+```tsx
+import { useRef, useState, useCallback, useEffect, CSSProperties } from 'react';
+
+type Side = 'left' | 'right';
+
+export interface OptionWheelProps {
+  items?: string[];
+  defaultSelected?: number;
+  onChange?: (index: number, item: string) => void;
+  textColor?: string;
+  activeColor?: string;
+  side?: Side;
+  fontSize?: number;
+  spacing?: number;
+  curve?: number;
+  tilt?: number;
+  blur?: number;
+  fade?: number;
+  minOpacity?: number;
+  smoothing?: number;
+  inset?: number;
+  loop?: boolean;
+  draggable?: boolean;
+  soundUrl?: string;
+  soundVolume?: number;
+  className?: string;
+}
+
+interface WheelConfig {
+  count: number;
+  items: string[];
+  rowH: number;
+  curve: number;
+  tilt: number;
+  blur: number;
+  fade: number;
+  minOpacity: number;
+  side: Side;
+  loop: boolean;
+  smoothing: number;
+  draggable: boolean;
+  soundUrl: string;
+  soundVolume: number;
+}
+
+const DEFAULT_ITEMS = [
+  'Ambient',
+  'House',
+  'Techno',
+  'Jazz',
+  'Lo-Fi',
+  'Synthwave',
+  'Trance',
+  'Funk',
+  'Disco',
+  'Hip-Hop',
+  'Chillwave',
+  'Drum & Bass'
+];
+
+const OptionWheel = ({
+  items = DEFAULT_ITEMS,
+  defaultSelected = 3,
+  onChange,
+  textColor = '#a6a6a6',
+  activeColor = '#ffffff',
+  side = 'left',
+  fontSize = 3,
+  spacing = 1.4,
+  curve = 1,
+  tilt = 6,
+  blur = 2,
+  fade = 0.25,
+  minOpacity = 0.05,
+  smoothing = 200,
+  inset = 80,
+  loop = false,
+  draggable = true,
+  soundUrl = '',
+  soundVolume = 0.5,
+  className = ''
+}: OptionWheelProps) => {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const posRef = useRef(defaultSelected);
+  const targetRef = useRef(defaultSelected);
+  const rafRef = useRef<number | null>(null);
+  const lastRef = useRef(0);
+  const cfgRef = useRef<WheelConfig>({} as WheelConfig);
+  const onChangeRef = useRef(onChange);
+  const selectedRef = useRef(defaultSelected);
+  const wheelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dragRef = useRef<{ y: number; start: number; id: number } | null>(null);
+  const dragMovedRef = useRef(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef('');
+  const lastTickRef = useRef(0);
+  const [selectedIndex, setSelectedIndex] = useState(defaultSelected);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const remPx = typeof window !== 'undefined' ? parseFloat(getComputedStyle(document.documentElement).fontSize) || 16 : 16;
+
+  onChangeRef.current = onChange;
+  cfgRef.current = {
+    count: items.length,
+    items,
+    rowH: Math.max(fontSize * spacing * remPx, 1),
+    curve,
+    tilt,
+    blur,
+    fade,
+    minOpacity,
+    side,
+    loop,
+    smoothing,
+    draggable,
+    soundUrl,
+    soundVolume
+  };
+
+  // Single rAF loop that eases the wheel position toward its target with
+  // frame-rate independent exponential smoothing, then lays every option out
+  // along the curve based on its distance from the current position.
+  const runFrame = useCallback((now: number) => {
+    const dt = Math.min((now - lastRef.current) / 1000, 0.05);
+    lastRef.current = now;
+    const cfg = cfgRef.current;
+    const tau = Math.max(cfg.smoothing, 1) / 1000;
+    const k = 1 - Math.exp(-dt / tau);
+
+    const target = targetRef.current;
+    const cur = posRef.current;
+    let next = cur + (target - cur) * k;
+    const settled = Math.abs(target - next) < 0.001;
+    if (settled) next = target;
+    posRef.current = next;
+
+    const els = itemRefs.current;
+    const n = cfg.count;
+    const mirror = cfg.side === 'right' ? -1 : 1;
+    // Options sit on a circle whose radius keeps the arc length between two
+    // neighbors equal to one row height, so tilt controls how tightly it curls.
+    const tiltRad = (cfg.tilt * Math.PI) / 180;
+    const R = tiltRad > 0.0005 ? cfg.rowH / tiltRad : 0;
+    for (let i = 0; i < n; i++) {
+      const el = els[i];
+      if (!el) continue;
+      let d = i - next;
+      if (cfg.loop && n > 1) {
+        d = ((d % n) + n) % n;
+        if (d > n / 2) d -= n;
+      }
+      const dist = Math.abs(d);
+      let x = 0;
+      let y = d * cfg.rowH;
+      let rot = 0;
+      if (R > 0) {
+        const ang = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, d * tiltRad));
+        y = R * Math.sin(ang);
+        x = -mirror * R * (1 - Math.cos(ang)) * cfg.curve;
+        rot = (mirror * ang * 180) / Math.PI;
+      }
+      el.style.transform = `translate(${x.toFixed(2)}px, calc(${y.toFixed(2)}px - 50%)) rotate(${rot.toFixed(3)}deg)`;
+      el.style.opacity = String(Math.max(cfg.minOpacity, 1 - dist * cfg.fade));
+      el.style.filter = cfg.blur > 0 ? `blur(${(dist * cfg.blur).toFixed(2)}px)` : 'none';
+      el.style.setProperty('--ow-p', Math.max(0, 1 - Math.min(dist, 1)).toFixed(4));
+    }
+
+    rafRef.current = settled ? null : requestAnimationFrame(runFrame);
+  }, []);
+
+  const startLoop = useCallback(() => {
+    if (rafRef.current != null) return;
+    lastRef.current = performance.now();
+    rafRef.current = requestAnimationFrame(runFrame);
+  }, [runFrame]);
+
+  // Optional tick on selection change, throttled so fast scrolling can't spam
+  // it, and with playback failures (e.g. autoplay policies) silently ignored.
+  const playTick = useCallback(() => {
+    const { soundUrl, soundVolume } = cfgRef.current;
+    if (!soundUrl) return;
+    const now = performance.now();
+    if (now - lastTickRef.current < 70) return;
+    lastTickRef.current = now;
+    if (!audioRef.current || audioUrlRef.current !== soundUrl) {
+      audioRef.current = new Audio(soundUrl);
+      audioRef.current.preload = 'auto';
+      audioUrlRef.current = soundUrl;
+    }
+    const audio = audioRef.current;
+    audio.volume = Math.min(Math.max(soundVolume, 0), 1);
+    audio.currentTime = 0;
+    audio.play()?.catch(() => {});
+  }, []);
+
+  const applyTarget = useCallback(
+    (value: number, snap: boolean) => {
+      const cfg = cfgRef.current;
+      let v = value;
+      if (!cfg.loop) v = Math.min(Math.max(v, 0), Math.max(cfg.count - 1, 0));
+      if (snap) v = Math.round(v);
+      targetRef.current = v;
+      const idx = ((Math.round(v) % cfg.count) + cfg.count) % cfg.count;
+      if (idx !== selectedRef.current) {
+        selectedRef.current = idx;
+        setSelectedIndex(idx);
+        onChangeRef.current?.(idx, cfg.items[idx]);
+        playTick();
+      }
+      startLoop();
+    },
+    [startLoop, playTick]
+  );
+
+  // Wheel / touchpad scrolling, registered manually so it can be non-passive.
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const cfg = cfgRef.current;
+      const delta = e.deltaMode === 1 ? e.deltaY * 24 : e.deltaY;
+      // Cap each event at one step so notchy mouse wheels move exactly one
+      // option per click, while touchpads still scroll continuously.
+      const step = Math.max(-1, Math.min(1, delta / cfg.rowH));
+      applyTarget(targetRef.current + step, false);
+      if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
+      wheelTimerRef.current = setTimeout(() => applyTarget(targetRef.current, true), 140);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
+    };
+  }, [applyTarget]);
+
+  const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (!cfgRef.current.draggable) return;
+    dragRef.current = { y: e.clientY, start: targetRef.current, id: e.pointerId };
+    dragMovedRef.current = false;
+    setIsDragging(true);
+  }, []);
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const dy = e.clientY - drag.y;
+      if (!dragMovedRef.current && Math.abs(dy) > 4) {
+        dragMovedRef.current = true;
+        // Capture only once a real drag starts, so plain clicks still reach
+        // the items and navigate to them.
+        rootRef.current?.setPointerCapture(drag.id);
+      }
+      if (dragMovedRef.current) applyTarget(drag.start - dy / cfgRef.current.rowH, false);
+    },
+    [applyTarget]
+  );
+
+  const handlePointerEnd = useCallback(() => {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    setIsDragging(false);
+    if (dragMovedRef.current) applyTarget(targetRef.current, true);
+  }, [applyTarget]);
+
+  const handleItemClick = useCallback(
+    (index: number) => {
+      if (dragMovedRef.current) return;
+      const cfg = cfgRef.current;
+      const cur = targetRef.current;
+      let d = index - (((cur % cfg.count) + cfg.count) % cfg.count);
+      if (cfg.loop && cfg.count > 1) {
+        if (d > cfg.count / 2) d -= cfg.count;
+        else if (d < -cfg.count / 2) d += cfg.count;
+      }
+      applyTarget(cur + d, true);
+    },
+    [applyTarget]
+  );
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      let delta: number | null = null;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') delta = -1;
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') delta = 1;
+      if (delta == null) return;
+      e.preventDefault();
+      applyTarget(Math.round(targetRef.current) + delta, true);
+    },
+    [applyTarget]
+  );
+
+  useEffect(() => {
+    applyTarget(targetRef.current, false);
+  }, [items, fontSize, spacing, curve, tilt, blur, fade, minOpacity, side, loop, smoothing, applyTarget]);
+
+  useEffect(
+    () => () => {
+      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+      audioRef.current?.pause();
+    },
+    []
+  );
+
+  return (
+    <div
+      ref={rootRef}
+      role="listbox"
+      tabIndex={0}
+      aria-label="Option wheel"
+      className={`relative h-full w-full select-none overflow-hidden outline-none [touch-action:none] ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}${className ? ` ${className}` : ''}`}
+      style={
+        {
+          '--ow-text-color': textColor,
+          '--ow-active-color': activeColor,
+          '--ow-font-size': `${fontSize}rem`,
+          '--ow-inset': `${inset}px`
+        } as CSSProperties
+      }
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerEnd}
+      onPointerCancel={handlePointerEnd}
+      onKeyDown={handleKeyDown}
+    >
+      {items.map((label, index) => (
+        <div
+          key={`${label}-${index}`}
+          ref={el => {
+            itemRefs.current[index] = el;
+          }}
+          role="option"
+          aria-selected={selectedIndex === index}
+          className={`absolute top-1/2 cursor-pointer whitespace-nowrap leading-none will-change-[transform,opacity,filter] [font-size:var(--ow-font-size)] [color:color-mix(in_srgb,var(--ow-active-color)_calc(var(--ow-p,0)*100%),var(--ow-text-color))] ${
+            side === 'right' ? 'right-[var(--ow-inset)] origin-right' : 'left-[var(--ow-inset)] origin-left'
+          } ${selectedIndex === index ? 'font-medium' : 'font-extralight'}`}
+          onClick={() => handleItemClick(index)}
+        >
+          {label}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+export default OptionWheel;
+
+```
+
+### Integration Instructions
+1. Install any listed dependencies.
+2. Copy the component source into the appropriate directory in the project.
+3. Import and render the component using the usage example above as a starting point.
+4. Adjust props as needed for the specific use case — refer to the props table for all available options.
+
+}
+---
+$1CLIENT MARQUEE
+{
+import React from 'react';
+
+export interface ClientItem {
+  name: string;
+  highlight?: boolean;
+  link?: string;
+}
+
+export interface ClientMarqueeProps {
+  /** Array of client names (strings or objects with metadata) */
+  clients?: (string | ClientItem)[];
+  /** Secondary row items (optional). If omitted, a shifted array is used. */
+  secondaryClients?: (string | ClientItem)[];
+  /** Speed of scrolling animation in seconds (default: 25) */
+  speed?: number;
+  /** Separator symbol between client items (default: "•") */
+  separator?: React.ReactNode;
+  /** Pause scrolling on mouse hover (default: true) */
+  pauseOnHover?: boolean;
+  /** Render dual rows moving in opposite directions (default: true) */
+  dualRow?: boolean;
+  /** Show edge fade gradients on left and right borders (default: true) */
+  edgeFade?: boolean;
+  /** Custom container wrapper class */
+  className?: string;
+  /** Typography styling classes */
+  textClassName?: string;
+}
+
+const DEFAULT_CLIENTS: ClientItem[] = [
+  { name: 'GOLDKRAFT', highlight: true },
+  { name: 'AARAMBHA CLINIC', highlight: false },
+  { name: 'DAY1 MEDIA', highlight: true },
+  { name: 'GANDHADA GOODU', highlight: false },
+  { name: 'AUTO SHARE', highlight: true },
+];
+
+export const ClientMarquee: React.FC<ClientMarqueeProps> = ({
+  clients = DEFAULT_CLIENTS,
+  secondaryClients,
+  speed = 25,
+  separator = '•',
+  pauseOnHover = true,
+  dualRow = true,
+  edgeFade = true,
+  className = '',
+  textClassName = 'font-bebas text-3xl md:text-5xl tracking-[0.1em] uppercase',
+}) => {
+  // Normalize items to ClientItem objects
+  const normalize = (items: (string | ClientItem)[]): ClientItem[] =>
+    items.map((item, idx) =>
+      typeof item === 'string'
+        ? { name: item, highlight: idx % 2 === 0 }
+        : item
+    );
+
+  const row1Items = normalize(clients);
+  const row2Items = secondaryClients
+    ? normalize(secondaryClients)
+    : [...row1Items.slice(1), ...row1Items.slice(0, 1)].map((item) => ({
+        ...item,
+        highlight: !item.highlight,
+      }));
+
+  // Duplicate items for continuous seamless looping
+  const row1Loop = [...row1Items, ...row1Items, ...row1Items, ...row1Items];
+  const row2Loop = [...row2Items, ...row2Items, ...row2Items, ...row2Items];
+
+  return (
+    <section
+      className={`py-6 border-y border-neutral-800 bg-[#0c0c0c] relative overflow-hidden flex flex-col gap-4 select-none ${className}`}
+    >
+      {/* Edge Fade Gradients */}
+      {edgeFade && (
+        <>
+          <div className="absolute left-0 top-0 bottom-0 w-16 sm:w-32 bg-gradient-to-r from-[#0c0c0c] to-transparent z-10 pointer-events-none" />
+          <div className="absolute right-0 top-0 bottom-0 w-16 sm:w-32 bg-gradient-to-l from-[#0c0c0c] to-transparent z-10 pointer-events-none" />
+        </>
+      )}
+
+      {/* Row 1: Forward Direction */}
+      <div className="flex overflow-hidden group">
+        <div
+          className={`flex whitespace-nowrap items-center shrink-0 animate-marquee ${
+            pauseOnHover ? 'group-hover:[animation-play-state:paused]' : ''
+          }`}
+          style={{ animationDuration: `${speed}s` }}
+        >
+          {row1Loop.map((item, index) => (
+            <React.Fragment key={`r1-${index}`}>
+              <span
+                className={`mx-6 sm:mx-10 transition-colors duration-300 ${textClassName} ${
+                  item.highlight
+                    ? 'text-white hover:text-[#86BBD8]'
+                    : 'text-neutral-500 hover:text-neutral-300'
+                }`}
+              >
+                {item.link ? (
+                  <a href={item.link} target="_blank" rel="noopener noreferrer">
+                    {item.name}
+                  </a>
+                ) : (
+                  item.name
+                )}
+              </span>
+              <span className="text-neutral-700 text-lg md:text-2xl font-light">
+                {separator}
+              </span>
+            </React.Fragment>
+          ))}
+        </div>
+      </div>
+
+      {/* Row 2: Reverse Direction */}
+      {dualRow && (
+        <div className="flex overflow-hidden group">
+          <div
+            className={`flex whitespace-nowrap items-center shrink-0 animate-marquee-reverse ${
+              pauseOnHover ? 'group-hover:[animation-play-state:paused]' : ''
+            }`}
+            style={{ animationDuration: `${speed}s` }}
+          >
+            {row2Loop.map((item, index) => (
+              <React.Fragment key={`r2-${index}`}>
+                <span
+                  className={`mx-6 sm:mx-10 transition-colors duration-300 ${textClassName} ${
+                    item.highlight
+                      ? 'text-white hover:text-[#C8FF00]'
+                      : 'text-neutral-500 hover:text-neutral-300'
+                  }`}
+                >
+                  {item.link ? (
+                    <a href={item.link} target="_blank" rel="noopener noreferrer">
+                      {item.name}
+                    </a>
+                  ) : (
+                    item.name
+                  )}
+                </span>
+                <span className="text-neutral-700 text-lg md:text-2xl font-light">
+                  {separator}
+                </span>
+              </React.Fragment>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Embedded CSS Animations */}
+      <style>{`
+        @keyframes marquee {
+          0% { transform: translateX(0%); }
+          100% { transform: translateX(-50%); }
+        }
+        @keyframes marquee-reverse {
+          0% { transform: translateX(-50%); }
+          100% { transform: translateX(0%); }
+        }
+        .animate-marquee {
+          animation: marquee linear infinite;
+        }
+        .animate-marquee-reverse {
+          animation: marquee-reverse linear infinite;
+        }
+      `}</style>
+    </section>
+  );
+};
+
+export default ClientMarquee;
+
+}
+---
