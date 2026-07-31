@@ -33,8 +33,8 @@ const HeroOverlay = forwardRef<HTMLDivElement, HeroOverlayProps>(
         {/* Scroll indicator — bottom right */}
         <div
           ref={scrollDownRef}
-          className="scroll-cue ml-auto text-right text-[10px] md:text-nav-label text-black/50 self-end md:self-auto hidden sm:block"
-          style={{ willChange: 'opacity' }}
+          className="scroll-cue ml-auto text-right text-[10px] md:text-nav-label text-black/50 self-end md:self-auto hidden sm:block transition-colors duration-300"
+          style={{ willChange: 'opacity, color' }}
         >
           Scroll Down
         </div>

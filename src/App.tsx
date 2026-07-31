@@ -100,10 +100,14 @@ export default function App() {
           }px)`;
         }
 
-        // ── 3. Scroll indicator fade: scale to new height ──
-        const scrollFade = Math.max(1 - currentScrollY / (0.8 * vh), 0);
+        // ── 3. Scroll indicator fade: visible until near the end of the page ──
+        const scrollFade = progressRaw > 0.92
+          ? Math.max(1 - (progressRaw - 0.92) / 0.08, 0)
+          : 1;
+
         if (scrollDownRef.current) {
           scrollDownRef.current.style.opacity = String(scrollFade);
+          scrollDownRef.current.style.color = progressRaw > 0.9 ? 'rgba(255, 255, 255, 0.5)' : '';
         }
 
         // ── 4. Header color inversion ──
