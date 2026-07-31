@@ -86,7 +86,7 @@ export default function AboutSection({ onBrandSelect }: { onBrandSelect: (color:
                 title="Engineering the Future"
                 description="We build robust, scalable, and high-performance software systems. From complex web applications to enterprise API architecture, Sindrok delivers technical excellence."
                 color="text-[#00e5ff]"
-                href="/sindrok"
+                href="https://inter-rootlabs.tech/developers.html"
               />
             )}
             {selectedBrand === 'irl' && (

@@ -94,7 +94,14 @@ export default function AtomOrbitBody({
               material={stoneMat}
               onClick={(e) => {
                 e.stopPropagation();
-                window.location.href = `/${label.toLowerCase()}.html`;
+                const lowerLabel = label.toLowerCase();
+                if (lowerLabel === 'sindrok') {
+                  window.location.href = 'https://inter-rootlabs.tech/developers.html';
+                } else if (lowerLabel === 'kenaz') {
+                  window.location.href = 'https://inter-rootlabs.tech/studio.html';
+                } else {
+                  window.location.href = `/${lowerLabel}.html`;
+                }
               }}
               onPointerOver={(e) => {
                 e.stopPropagation();
